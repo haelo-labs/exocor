@@ -50,6 +50,10 @@ If you want to try Exocor in a real app right away, these demo repos already wir
 - [Haelo Ops Demo](https://github.com/haelo-labs/haelo-ops-demo)
 - [3D Viewer Demo](https://github.com/haelo-labs/3d-viewer-demo)
 
+## Preview the SDK UI
+
+From this checkout, run `npm ci` once and `npm run dev` to open the preview at the local URL printed by Vite. Choose a state, switch between light and dark, expand a command to inspect its trace, or type a command to simulate planning and execution. The preview uses the SDK's shadow root and bundled Geist font. It runs without a resolver, API keys, or device permissions.
+
 ## Smallest Integration
 
 `SpatialProvider` should wrap the host UI subtree Exocor needs to observe and control. It does not need to be the outermost provider in your app.

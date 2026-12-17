@@ -1,17 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SDK_UI_MARKER } from '../core/sdkUi';
-import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
+import { isSdkUiElement, SDK_UI_MARKER } from '../core/sdkUi';
+import { insetStroke, resolveSdkTheme, type SdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 import type { Modality } from '../types';
-import {
-  ArrowUpIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CircleCheckIcon,
-  CircleXIcon,
-  LoadingIcon,
-  StopIcon,
-  TrashIcon
-} from './sdkIcons';
+import { SdkIcon } from './sdkIcons';
 
 export type CommandHistoryStatus = 'planning' | 'executing' | 'done' | 'failed' | 'clarification';
 export type CommandInputMethod = 'voice' | 'typed' | 'gaze';
@@ -64,8 +55,8 @@ const MODALITY_LABELS: Record<Modality, string> = {
   gesture: 'Gesture'
 };
 
-const GEIST_FONT = '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const PANEL_WIDTH = 'min(400px, calc(100vw - 48px))';
+const PANEL_WIDTH = 'min(400px, calc(100% - 32px))';
+const MODALITY_ORDER: Modality[] = ['gaze', 'gesture', 'voice'];
 
 const HIDDEN_CONTROL_STYLE: React.CSSProperties = {
   position: 'absolute',
@@ -103,7 +94,7 @@ class ChatPanelErrorBoundary extends React.Component<{ children: React.ReactNode
           {...SDK_UI_MARKER}
           style={{
             position: 'fixed',
-            right: 24,
+            right: 16,
             bottom: 80,
             width: PANEL_WIDTH,
             zIndex: 2147483646,
@@ -119,7 +110,6 @@ class ChatPanelErrorBoundary extends React.Component<{ children: React.ReactNode
               background: '#262626',
               color: '#f4f4f4',
               padding: '12px 16px',
-              fontFamily: GEIST_FONT,
               fontSize: 12,
               lineHeight: '140%',
               fontWeight: 500,
@@ -157,19 +147,9 @@ function formatRelativeTimestamp(timestamp: number, now: number): string {
   return `${days}d ago`;
 }
 
-function renderStatusIcon(status: Exclude<CommandHistoryStatus, 'clarification'>, color: string): JSX.Element {
-  if (status === 'done') {
-    return <CircleCheckIcon size={14} color={color} />;
-  }
-  if (status === 'failed') {
-    return <CircleXIcon size={14} color={color} />;
-  }
-  return <LoadingIcon size={14} color={color} animated />;
-}
-
 function fallbackStatusMessage(status: Exclude<CommandHistoryStatus, 'clarification'>): string {
   if (status === 'planning') {
-    return 'Planning workflow';
+    return 'Planning...';
   }
   if (status === 'executing') {
     return 'Executing';
@@ -188,6 +168,149 @@ function getModalityToggleAriaLabel(modality: Modality, enabled: boolean): strin
   return `Turn ${modality} ${enabled ? 'off' : 'on'}`;
 }
 
+function ModalityToggle({
+  modality, enabled, theme, onToggle
+}: {
+  modality: Modality;
+  enabled: boolean;
+  theme: SdkTheme;
+  onToggle: (modality: Modality) => void;
+}): JSX.Element {
+  return (
+    <button
+      {...SDK_UI_MARKER}
+      data-exocor-action="toggle"
+      data-exocor-text="caption-bold"
+      type="button"
+      onClick={() => onToggle(modality)}
+      aria-label={getModalityToggleAriaLabel(modality, enabled)}
+      aria-pressed={enabled}
+      style={{
+        '--exocor-surface': enabled ? theme.toggleActiveBackground : theme.toggleInactiveBackground,
+        '--exocor-hover': enabled ? theme.toggleActiveHover : theme.toggleInactiveHover,
+        '--exocor-stroke': enabled ? theme.toggleActiveBorder : theme.panelBorder,
+        '--exocor-hover-stroke': enabled ? theme.toggleActiveHoverBorder : theme.panelBorder,
+        color: enabled ? theme.toggleActiveText : theme.toggleInactiveText,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        padding: '4px 8px 4px 7px',
+        borderRadius: 500
+      } as React.CSSProperties}
+    >
+      <SdkIcon name={enabled ? 'toggleOn' : 'toggleOff'} themeMode={theme.mode} />
+      {MODALITY_LABELS[modality]}
+    </button>
+  );
+}
+
+function TraceList({ traces, theme }: { traces: CommandTraceItem[]; theme: SdkTheme }): JSX.Element {
+  return (
+    <div
+      data-exocor-text="caption"
+      style={{
+        background: theme.panelNestedSurface,
+        boxShadow: `inset 0 0.5px 0 ${theme.panelBorder}`,
+        padding: 12,
+        color: theme.textSubtle
+      }}
+    >
+      {Array.isArray(traces) && traces.length ? traces.map((trace, index) => {
+        const last = index === traces.length - 1;
+        return (
+          <div key={trace?.id || index} style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ display: 'flex', alignItems: 'center', height: 17 }}>
+                <SdkIcon name="bullet" themeMode={theme.mode} />
+              </span>
+              {!last && (
+                <span style={{
+                  flex: 1,
+                  width: 1,
+                  borderRadius: 500,
+                  background: theme.mode === 'light' ? '#c6c6c6' : '#6f6f6f'
+                }} />
+              )}
+            </div>
+            <div style={{ flex: 1, minWidth: 0, paddingBottom: last ? 0 : 8 }}>
+              {typeof trace?.label === 'string' ? trace.label : 'Trace event'}
+            </div>
+          </div>
+        );
+      }) : 'No trace captured.'}
+    </div>
+  );
+}
+
+function IntentDetails({ item, now, theme }: {
+  item: CommandHistoryItem;
+  now: number;
+  theme: SdkTheme;
+}): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const status = item.status === 'done' || item.status === 'failed' || item.status === 'planning'
+    ? item.status
+    : 'executing';
+  const method = item.inputMethod === 'voice' || item.inputMethod === 'gaze' ? item.inputMethod : 'typed';
+  const message = typeof item.message === 'string' && item.message ? item.message : fallbackStatusMessage(status);
+  const time = Number.isFinite(item.createdAt) ? item.createdAt : now;
+  const resultIcon = status === 'done' ? 'success' : status === 'failed' ? 'failed' : 'loading';
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        background: theme.panelInsetSurface,
+        borderRadius: 16,
+        overflow: 'hidden',
+        overflowWrap: 'anywhere'
+      }}
+    >
+      <button
+        {...SDK_UI_MARKER}
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(previous => !previous)}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: theme.mode === 'light' ? 16 : expanded ? 0 : 12,
+          padding: 12,
+          borderRadius: 16,
+          textAlign: 'left'
+        }}
+      >
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span data-exocor-text="body-bold" style={{ color: theme.intentTitle }}>
+              {typeof item.command === 'string' ? item.command : ''}
+            </span>
+            <span data-exocor-text="caption-bold" style={{ display: 'flex', gap: 8, color: theme.textSecondary }}>
+              <span>{INPUT_METHOD_LABELS[method]}</span>
+              <span aria-hidden="true">•</span>
+              <span>{formatRelativeTimestamp(time, now)}</span>
+            </span>
+          </span>
+          <span
+            data-exocor-text="body-s-bold"
+            style={{ display: 'flex', alignItems: 'center', gap: 8, color: theme.statusLineColor }}
+          >
+            <SdkIcon name={resultIcon} themeMode={theme.mode} />
+            <span style={{ minWidth: 0 }}>{message}</span>
+          </span>
+        </span>
+        <SdkIcon name={expanded ? 'down' : 'right'} themeMode={theme.mode} />
+      </button>
+      {expanded && <TraceList traces={item.traces} theme={theme} />}
+      <div aria-hidden="true" style={{
+        position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: 'inherit',
+        boxShadow: insetStroke(theme.panelBorder)
+      }} />
+    </div>
+  );
+}
+
 function ChatPanelContent({
   open,
   input,
@@ -198,830 +321,218 @@ function ChatPanelContent({
   onSubmit,
   onOpenChange,
   onClearHistory,
-  onStop = () => {},
+  onStop,
   isResolving = false,
   pendingClarificationQuestion = null,
   modalitiesStatus,
   themeMode = 'dark'
 }: ChatPanelProps): JSX.Element {
   const theme = resolveSdkTheme(themeMode);
-  const safeHistory = useMemo(() => (Array.isArray(history) ? history : []), [history]);
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const pointerDownInsideRef = useRef(false);
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [clockNow, setClockNow] = useState(() => Date.now());
-  const [isSendHovered, setIsSendHovered] = useState(false);
-  const [isSendPressed, setIsSendPressed] = useState(false);
-  const [isClearHovered, setIsClearHovered] = useState(false);
-  const [isClearPressed, setIsClearPressed] = useState(false);
-  const [hoveredToggle, setHoveredToggle] = useState<Modality | null>(null);
+  const visibleHistory = useMemo(() => {
+    if (!Array.isArray(history)) return [];
+    return history
+      .filter(item => item && typeof item === 'object' && item.status !== 'clarification')
+      .sort((left, right) => left.createdAt - right.createdAt || String(left.id).localeCompare(String(right.id)));
+  }, [history]);
+  const hasHistory = visibleHistory.length > 0;
+  const canSubmit = !isResolving && input.trim().length > 0;
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const onPointerDown = (): void => {
-      const wasInsidePanel = pointerDownInsideRef.current;
-      pointerDownInsideRef.current = false;
-      if (!wasInsidePanel) {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      // Events from both the panel and launcher retarget to the closed shadow host.
+      if (!(event.target instanceof Element && isSdkUiElement(event.target))) {
         onOpenChange(false);
       }
     };
-
     document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open, onOpenChange]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      setClockNow(Date.now());
-    }, 15000);
-
-    return () => {
-      window.clearInterval(interval);
-    };
+    if (!open) return;
+    setClockNow(Date.now());
+    const interval = window.setInterval(() => setClockNow(Date.now()), 15000);
+    return () => window.clearInterval(interval);
   }, [open]);
 
   useEffect(() => {
-    setExpandedItems((previous) => {
-      const next: Record<string, boolean> = {};
-      for (const item of safeHistory) {
-        if (!item || typeof item !== 'object') {
-          continue;
-        }
-        const itemId = typeof item.id === 'string' ? item.id : '';
-        if (itemId && previous[itemId]) {
-          next[itemId] = true;
-        }
-      }
-      return next;
-    });
-  }, [safeHistory]);
-
-  const visibleHistory = useMemo(
-    () =>
-      safeHistory
-        .filter((item): item is CommandHistoryItem => Boolean(item && typeof item === 'object'))
-        .filter((item) => item.status !== 'clarification')
-        .slice()
-        .sort((left, right) => {
-          const timeDiff = left.createdAt - right.createdAt;
-          if (timeDiff !== 0) {
-            return timeDiff;
-          }
-          return left.id.localeCompare(right.id);
-        }),
-    [safeHistory]
-  );
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const scrollArea = scrollAreaRef.current;
-    if (!scrollArea) {
-      return;
-    }
-
-    window.requestAnimationFrame(() => {
-      scrollArea.scrollTop = scrollArea.scrollHeight;
-    });
+    const area = scrollAreaRef.current;
+    if (!open || !area) return;
+    const frame = window.requestAnimationFrame(() => { area.scrollTop = area.scrollHeight; });
+    return () => window.cancelAnimationFrame(frame);
   }, [open, visibleHistory.length, pendingClarificationQuestion]);
 
-  const canSubmit = input.trim().length > 0;
-
-  useEffect(() => {
-    if (canSubmit) {
-      return;
-    }
-
-    setIsSendHovered(false);
-    setIsSendPressed(false);
-  }, [canSubmit]);
-
-  useEffect(() => {
-    if (visibleHistory.length > 0) {
-      return;
-    }
-
-    setIsClearHovered(false);
-    setIsClearPressed(false);
-  }, [visibleHistory.length]);
-
   const handleSubmit = (): void => {
-    if (!canSubmit) {
-      return;
-    }
-
+    if (!canSubmit) return;
     onSubmit(input);
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
+    window.requestAnimationFrame(() => inputRef.current?.focus());
   };
-
-  const handlePrimaryAction = (): void => {
-    if (isResolving) {
-      onStop();
-      return;
-    }
-    handleSubmit();
-  };
-
-  const sendButtonBackground = isSendPressed
-    ? theme.sendButtonPressedSurface
-    : isSendHovered
-      ? theme.sendButtonHoverSurface
-      : theme.sendButtonSurface;
-  const sendButtonIconColor = isResolving
-    ? theme.sendButtonActiveIcon
-    : canSubmit
-      ? theme.sendButtonActiveIcon
-      : theme.sendButtonInactiveIcon;
-  const clearButtonBackground = isClearPressed
-    ? theme.clearButtonPressedSurface
-    : isClearHovered
-      ? theme.clearButtonHoverSurface
-      : 'transparent';
-  const clearButtonIconColor = isClearHovered || isClearPressed ? theme.clearButtonActiveIcon : theme.clearButtonDefaultIcon;
-
-  const modalityEntries = useMemo(
-    () =>
-      (['gaze', 'gesture', 'voice'] as Modality[])
-        .filter((modality) => canToggle[modality])
-        .map((modality) => ({
-          key: modality,
-          label: MODALITY_LABELS[modality],
-          enabled: modalitiesStatus[modality]
-        })),
-    [canToggle, modalitiesStatus]
-  );
-
-  const detailHorizontalPadding = theme.mode === 'light' ? 12 : 8;
-  const traceLineColor = theme.mode === 'light' ? '#c6c6c6' : '#6f6f6f';
-  const traceDotColor = theme.mode === 'light' ? '#a8a8a8' : '#c6c6c6';
-  const traceTextColor = theme.mode === 'light' ? '#262626' : theme.textPrimary;
-  const historyGap = theme.mode === 'light' ? 16 : 12;
-  const intentSuccessIconColor = theme.mode === 'light' ? '#24A148' : '#42BE65';
-  const intentFailedIconColor = theme.mode === 'light' ? '#DA1E28' : '#FA4D56';
 
   return (
     <div
       {...SDK_UI_MARKER}
+      aria-hidden={!open}
+      onKeyDown={event => {
+        if (event.key === 'Escape') onOpenChange(false);
+      }}
       style={{
         position: 'fixed',
-        right: 24,
+        right: 16,
         bottom: 80,
         width: PANEL_WIDTH,
         zIndex: 2147483646,
-        pointerEvents: 'none'
+        pointerEvents: open ? 'auto' : 'none',
+        visibility: open ? 'visible' : 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: 32,
+        background: theme.panelSurface,
+        color: theme.textPrimary,
+        boxShadow: insetStroke(theme.panelBorder, theme.panelShadow),
+        overflow: 'hidden',
+        maxHeight: 'min(520px, calc(100% - 96px))',
+        transform: open ? 'none' : 'translateY(18px)',
+        opacity: open ? 1 : 0,
+        transition: `transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, visibility 0s ${open ? 0 : 180}ms`
       }}
     >
-      <div
-        ref={panelRef}
-        {...SDK_UI_MARKER}
-        onPointerDownCapture={() => {
-          pointerDownInsideRef.current = true;
-        }}
-        style={{
-          pointerEvents: open ? 'auto' : 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: 32,
-          border: `0.5px solid ${theme.panelBorder}`,
-          background: theme.panelSurface,
-          color: theme.textPrimary,
-          boxShadow: theme.panelShadow,
-          overflow: 'hidden',
-          maxHeight: 'min(520px, calc(100vh - 120px))',
-          transform: open ? 'translateY(0) scale(1)' : 'translateY(18px) scale(0.985)',
-          opacity: open ? 1 : 0,
-          transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease'
-        }}
-      >
-        <button {...SDK_UI_MARKER} type="button" aria-label="Close command panel" onClick={() => onOpenChange(false)} style={HIDDEN_CONTROL_STYLE} />
+      <button type="button" aria-label="Close command panel" onClick={() => onOpenChange(false)} style={HIDDEN_CONTROL_STYLE} />
 
-        <div
-          {...SDK_UI_MARKER}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: 16
-          }}
-        >
-          <div {...SDK_UI_MARKER} style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {modalityEntries.map((modality) => {
-              const isHovered = hoveredToggle === modality.key;
-              const isActive = modality.enabled;
-              const background = isActive
-                ? theme.mode === 'light'
-                  ? isHovered
-                    ? 'rgba(36, 161, 72, 0.4)'
-                    : theme.toggleActiveBackground
-                  : isHovered
-                    ? '#044317'
-                    : theme.toggleActiveBackground
-                : theme.mode === 'light'
-                  ? isHovered
-                    ? '#e0e0e0'
-                    : theme.toggleInactiveBackground
-                  : isHovered
-                    ? '#262626'
-                    : theme.toggleInactiveBackground;
-              const borderColor = isActive
-                ? theme.mode === 'light'
-                  ? 'rgba(36, 161, 72, 0.08)'
-                  : isHovered
-                    ? '#0e6027'
-                    : '#198038'
-                : theme.panelBorder;
-              const textColor = isActive ? theme.toggleActiveText : theme.toggleInactiveText;
-              const dotColor = isActive ? theme.status.listening.dot : theme.status.idle.dot;
-              const pillStyle: React.CSSProperties = {
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 4,
-                minHeight: 24,
-                padding: '4px 8px 4px 7px',
-                borderRadius: 999,
-                border: `0.5px solid ${borderColor}`,
-                background,
-                color: textColor
-              };
-
-              const content = (
-                <>
-                  <span
-                    {...SDK_UI_MARKER}
-                    aria-hidden="true"
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: dotColor,
-                      flexShrink: 0
-                    }}
-                  />
-                  <span {...SDK_UI_MARKER}>{modality.label}</span>
-                </>
-              );
-
-              return (
-                <button
-                  key={modality.key}
-                  {...SDK_UI_MARKER}
-                  data-exocor-text="caption-bold"
-                  type="button"
-                  onClick={() => onModalityToggle(modality.key)}
-                  aria-label={getModalityToggleAriaLabel(modality.key, isActive)}
-                  onPointerEnter={() => setHoveredToggle(modality.key)}
-                  onPointerLeave={() => {
-                    setHoveredToggle((current) => (current === modality.key ? null : current));
-                  }}
-                  style={{
-                    ...pillStyle,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {content}
-                </button>
-              );
-            })}
-          </div>
-
-          {visibleHistory.length ? (
-            <button
-              {...SDK_UI_MARKER}
-              type="button"
-              onClick={() => {
-                onClearHistory();
-                setExpandedItems({});
-              }}
-              aria-label="Clear command history"
-              onPointerEnter={() => {
-                setIsClearHovered(true);
-              }}
-              onPointerLeave={() => {
-                setIsClearHovered(false);
-                setIsClearPressed(false);
-              }}
-              onPointerDown={() => {
-                setIsClearPressed(true);
-              }}
-              onPointerUp={() => {
-                setIsClearPressed(false);
-              }}
-              onPointerCancel={() => {
-                setIsClearPressed(false);
-                setIsClearHovered(false);
-              }}
-              onBlur={() => {
-                setIsClearPressed(false);
-              }}
-              style={{
-                width: 24,
-                height: 24,
-                flex: '0 0 24px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: 'none',
-                borderRadius: 10,
-                background: clearButtonBackground,
-                color: clearButtonIconColor,
-                cursor: 'pointer',
-                padding: 0
-              }}
-            >
-              <TrashIcon size={16} color={clearButtonIconColor} style={{ display: 'block', flexShrink: 0 }} />
-            </button>
-          ) : (
-            <span {...SDK_UI_MARKER} style={{ width: 24, height: 24, flex: '0 0 24px' }} />
-          )}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+        padding: hasHistory ? '16px 24px 16px 16px' : 16
+      }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {MODALITY_ORDER.filter(key => canToggle[key]).map(key => (
+            <ModalityToggle
+              key={key}
+              modality={key}
+              enabled={modalitiesStatus[key]}
+              theme={theme}
+              onToggle={onModalityToggle}
+            />
+          ))}
         </div>
-
-        <div
-          {...SDK_UI_MARKER}
-          data-exocor-scrollable="true"
-          ref={scrollAreaRef}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-            padding: '0 16px'
-          }}
-        >
-          {visibleHistory.length ? (
-            <div
-              {...SDK_UI_MARKER}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: pendingClarificationQuestion ? 16 : 8,
-                paddingBottom: 16
-              }}
-            >
-              <div {...SDK_UI_MARKER} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {visibleHistory.map((item, index) => {
-                  const safeItem = item && typeof item === 'object' ? (item as Partial<CommandHistoryItem>) : {};
-                  const itemId = typeof safeItem.id === 'string' && safeItem.id ? safeItem.id : `history-${index}`;
-                  const itemStatus = typeof safeItem.status === 'string' ? safeItem.status : 'executing';
-                  const normalizedStatus = (['planning', 'executing', 'done', 'failed'].includes(itemStatus)
-                    ? itemStatus
-                    : itemStatus === 'clarification'
-                      ? 'clarification'
-                      : 'executing') as CommandHistoryStatus;
-                  const itemInputMethod = typeof safeItem.inputMethod === 'string' ? safeItem.inputMethod : 'typed';
-                  const itemCreatedAt = typeof safeItem.createdAt === 'number' ? safeItem.createdAt : clockNow;
-                  const itemCommand = typeof safeItem.command === 'string' ? safeItem.command : '';
-                  const itemMessage = typeof safeItem.message === 'string' ? safeItem.message : '';
-                  const safeTraces = Array.isArray(safeItem.traces) ? safeItem.traces : [];
-                  const isExpanded = Boolean(expandedItems[itemId]);
-                  const methodLabel =
-                    INPUT_METHOD_LABELS[itemInputMethod as CommandInputMethod] ?? INPUT_METHOD_LABELS.typed;
-                  const status = normalizedStatus as Exclude<CommandHistoryStatus, 'clarification'>;
-                  const statusMessage = itemMessage || fallbackStatusMessage(status);
-                  const resultIconColor =
-                    status === 'done'
-                      ? intentSuccessIconColor
-                      : status === 'failed'
-                        ? intentFailedIconColor
-                        : theme.statusLineColor;
-
-                  return (
-                    <div
-                      key={itemId}
-                      {...SDK_UI_MARKER}
-                      style={{
-                        borderRadius: 16,
-                        background: theme.panelInsetSurface,
-                        border: `0.5px solid ${theme.panelBorder}`,
-                        overflow: 'hidden'
-                      }}
-                    >
-                      <button
-                        {...SDK_UI_MARKER}
-                        type="button"
-                        onClick={() =>
-                          setExpandedItems((previous) => ({
-                            ...previous,
-                            [itemId]: !previous[itemId]
-                          }))
-                        }
-                        style={{
-                          width: '100%',
-                          display: 'flex',
-                          alignItems: 'flex-end',
-                          gap: historyGap,
-                          padding: 12,
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          color: 'inherit'
-                        }}
-                      >
-                        <div
-                          {...SDK_UI_MARKER}
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 8
-                          }}
-                        >
-                          <div {...SDK_UI_MARKER} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            <div
-                              {...SDK_UI_MARKER}
-                              data-exocor-text="intent-title"
-                              style={{
-                                color: theme.textPrimary,
-                                fontFamily: GEIST_FONT,
-                                fontSize: 14,
-                                lineHeight: 'normal',
-                                fontWeight: 400,
-                                letterSpacing: '-0.07px'
-                              }}
-                            >
-                              {itemCommand}
-                            </div>
-                            <div
-                              {...SDK_UI_MARKER}
-                              data-exocor-text="intent-detail"
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 8,
-                                color: theme.textSecondary
-                              }}
-                            >
-                              <span {...SDK_UI_MARKER}>{methodLabel}</span>
-                              <span {...SDK_UI_MARKER} aria-hidden="true">
-                                •
-                              </span>
-                              <span {...SDK_UI_MARKER}>{formatRelativeTimestamp(itemCreatedAt, clockNow)}</span>
-                            </div>
-                          </div>
-
-                          <div
-                            {...SDK_UI_MARKER}
-                            data-exocor-text="intent-detail"
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              color: theme.statusLineColor
-                            }}
-                          >
-                            {renderStatusIcon(status, resultIconColor)}
-                            <span {...SDK_UI_MARKER}>{statusMessage}</span>
-                          </div>
-                        </div>
-
-                        {isExpanded ? (
-                          <ChevronDownIcon size={16} color={theme.iconMuted} />
-                        ) : (
-                          <ChevronRightIcon size={16} color={theme.iconMuted} />
-                        )}
-                      </button>
-
-                      {isExpanded ? (
-                        <div
-                          {...SDK_UI_MARKER}
-                          style={{
-                            borderTop: `0.5px solid ${theme.panelBorder}`,
-                            background: theme.panelNestedSurface,
-                            padding: 12,
-                            display: 'flex',
-                            flexDirection: 'column'
-                          }}
-                        >
-                          {safeTraces.length ? (
-                            safeTraces.map((trace, traceIndex) => {
-                              const safeTrace =
-                                trace && typeof trace === 'object' ? (trace as Partial<CommandTraceItem>) : {};
-                              const traceId =
-                                typeof safeTrace.id === 'string' && safeTrace.id
-                                  ? safeTrace.id
-                                  : `${itemId}-trace-${traceIndex}`;
-                              const traceLabel =
-                                typeof safeTrace.label === 'string' ? safeTrace.label : 'Trace event';
-                              const isLastTrace = traceIndex === safeTraces.length - 1;
-
-                              return (
-                                <div
-                                  key={traceId}
-                                  {...SDK_UI_MARKER}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'flex-start',
-                                    gap: 8,
-                                    width: '100%'
-                                  }}
-                                >
-                                  <div
-                                    {...SDK_UI_MARKER}
-                                      style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        flex: '0 0 14px',
-                                        alignSelf: 'stretch'
-                                      }}
-                                    >
-                                      <div
-                                        {...SDK_UI_MARKER}
-                                        style={{
-                                        width: 14,
-                                        height: 17,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center'
-                                        }}
-                                      >
-                                        <span
-                                          {...SDK_UI_MARKER}
-                                          aria-hidden="true"
-                                          style={{
-                                            width: 14,
-                                            height: 14,
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            flexShrink: 0
-                                          }}
-                                        >
-                                          <span
-                                            {...SDK_UI_MARKER}
-                                            aria-hidden="true"
-                                            style={{
-                                              width: 6,
-                                              height: 6,
-                                              borderRadius: '50%',
-                                              background: traceDotColor,
-                                              flexShrink: 0
-                                            }}
-                                          />
-                                        </span>
-                                      </div>
-                                      {isLastTrace ? null : (
-                                        <span
-                                          {...SDK_UI_MARKER}
-                                          aria-hidden="true"
-                                          style={{
-                                            width: 1,
-                                            flex: 1,
-                                            minHeight: 1,
-                                            borderRadius: 999,
-                                            background: traceLineColor
-                                          }}
-                                        />
-                                      )}
-                                    </div>
-
-                                  <div
-                                    {...SDK_UI_MARKER}
-                                    data-exocor-text="intent-detail"
-                                    style={{
-                                      flex: 1,
-                                      paddingBottom: isLastTrace ? 0 : 8,
-                                      color: traceTextColor
-                                    }}
-                                  >
-                                    {traceLabel}
-                                  </div>
-                                </div>
-                              );
-                            })
-                          ) : (
-                            <div
-                              {...SDK_UI_MARKER}
-                              data-exocor-text="intent-detail"
-                              style={{
-                                color: traceTextColor
-                              }}
-                            >
-                              No trace captured.
-                            </div>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {pendingClarificationQuestion ? (
-                <div
-                  {...SDK_UI_MARKER}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 4,
-                    padding: `0 ${detailHorizontalPadding}px`
-                  }}
-                >
-                  <div
-                    {...SDK_UI_MARKER}
-                    data-exocor-text="intent-detail"
-                    style={{
-                      color: theme.textMuted
-                    }}
-                  >
-                    Clarification needed
-                  </div>
-                  <div
-                    {...SDK_UI_MARKER}
-                    data-exocor-text="chat-input"
-                    style={{
-                      color: theme.textPrimary,
-                      fontFamily: GEIST_FONT,
-                      fontSize: 14,
-                      lineHeight: 'normal',
-                      fontWeight: 300,
-                      letterSpacing: '-0.07px'
-                    }}
-                  >
-                    {pendingClarificationQuestion}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          ) : pendingClarificationQuestion ? (
-            <div
-              {...SDK_UI_MARKER}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                padding: `0 ${detailHorizontalPadding}px 16px`
-              }}
-            >
-              <div
-                {...SDK_UI_MARKER}
-                data-exocor-text="intent-detail"
-                style={{
-                  color: theme.textMuted
-                }}
-              >
-                Clarification needed
-              </div>
-              <div
-                {...SDK_UI_MARKER}
-                data-exocor-text="chat-input"
-                style={{
-                  color: theme.textPrimary,
-                  fontFamily: GEIST_FONT,
-                  fontSize: 14,
-                  lineHeight: 'normal',
-                  fontWeight: 300,
-                  letterSpacing: '-0.07px'
-                }}
-              >
-                {pendingClarificationQuestion}
-              </div>
-            </div>
-          ) : (
-            <div
-              {...SDK_UI_MARKER}
-              data-exocor-text="ui-body-sm"
-              style={{
-                borderRadius: 16,
-                border: `0.5px solid ${theme.panelBorder}`,
-                background: theme.panelInsetSurface,
-                padding: 16,
-                color: theme.textMuted,
-                textAlign: 'center',
-                marginBottom: 16
-              }}
-            >
-              Your history will appear here after your first intention
-            </div>
-          )}
-        </div>
-
-        <div {...SDK_UI_MARKER} style={{ padding: 16 }}>
-          <div
+        {hasHistory && (
+          <button
             {...SDK_UI_MARKER}
+            type="button"
+            onClick={onClearHistory}
+            aria-label="Clear command history"
+            data-exocor-action="clear"
+            data-exocor-text="caption-bold"
             style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              minHeight: 40,
+              '--exocor-surface': 'transparent',
+              '--exocor-hover': theme.clearButtonHoverSurface,
+              '--exocor-pressed': theme.clearButtonPressedSurface,
+              color: theme.toggleInactiveText,
+              borderRadius: 500,
+              padding: '4px 8px'
+            } as React.CSSProperties}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      <div
+        data-exocor-scrollable="true"
+        ref={scrollAreaRef}
+        style={{ minHeight: 0, overflowY: 'auto', padding: '0 16px' }}
+      >
+        {hasHistory && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {visibleHistory.map((item, index) => (
+              <IntentDetails key={item.id || index} item={item} now={clockNow} theme={theme} />
+            ))}
+          </div>
+        )}
+        {pendingClarificationQuestion ? (
+          <div style={{
+            display: 'flex', flexDirection: 'column', gap: 4, overflowWrap: 'anywhere',
+            marginTop: hasHistory ? 16 : 0, padding: themeMode === 'light' ? '0 12px' : '0 8px'
+          }}>
+            <div data-exocor-text="caption-bold" style={{ color: theme.toggleInactiveText }}>
+              Clarification needed
+            </div>
+            <div data-exocor-text="body" style={{ color: theme.intentTitle }}>
+              {pendingClarificationQuestion}
+            </div>
+          </div>
+        ) : !hasHistory && (
+          <div
+            data-exocor-text="caption-bold"
+            style={{
               borderRadius: 16,
-              border: `0.5px solid ${theme.inputBorder}`,
-              background: theme.inputSurface,
-              padding: '4px 4px 4px 16px',
-              gap: 8
+              boxShadow: insetStroke(theme.panelBorder),
+              background: theme.panelInsetSurface,
+              padding: 16,
+              color: theme.textSecondary,
+              textAlign: 'center'
             }}
           >
-            <input
-              ref={inputRef}
-              {...SDK_UI_MARKER}
-              data-exocor-chat-input="true"
-              data-exocor-text="chat-input"
-              aria-label="Exocor command input"
-              value={input}
-              placeholder="Type your intent..."
-              onChange={(event) => onInputChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  if (!isResolving) {
-                    handleSubmit();
-                  }
-                }
-              }}
-              style={{
-                ['--exocor-chat-input-placeholder' as string]: theme.inputPlaceholder,
-                width: '100%',
-                minWidth: 0,
-                height: 18,
-                border: 'none',
-                background: 'transparent',
-                color: theme.textPrimary,
-                padding: 0,
-                outline: 'none',
-                caretColor: theme.textPrimary,
-                fontFamily: GEIST_FONT,
-                fontSize: 14,
-                lineHeight: 'normal',
-                fontWeight: 300,
-                letterSpacing: '-0.07px'
-              }}
-            />
-
-            <button
-              {...SDK_UI_MARKER}
-              type="button"
-              disabled={!isResolving && !canSubmit}
-              onClick={handlePrimaryAction}
-              aria-label={isResolving ? 'Stop command' : 'Send command'}
-              onPointerEnter={() => {
-                if (!isResolving && !canSubmit) {
-                  return;
-                }
-                setIsSendHovered(true);
-              }}
-              onPointerLeave={() => {
-                setIsSendHovered(false);
-                setIsSendPressed(false);
-              }}
-              onPointerDown={() => {
-                if (!isResolving && !canSubmit) {
-                  return;
-                }
-                setIsSendPressed(true);
-              }}
-              onPointerUp={() => {
-                setIsSendPressed(false);
-              }}
-              onPointerCancel={() => {
-                setIsSendPressed(false);
-                setIsSendHovered(false);
-              }}
-              onBlur={() => {
-                setIsSendPressed(false);
-              }}
-              style={{
-                width: 32,
-                height: 32,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 12,
-                border: 'none',
-                background: sendButtonBackground,
-                color: sendButtonIconColor,
-                cursor: isResolving || canSubmit ? 'pointer' : 'default',
-                flex: '0 0 32px',
-                padding: 0,
-                opacity: isResolving || canSubmit ? 1 : 0.65,
-                transition: 'background-color 120ms ease, opacity 120ms ease'
-              }}
-            >
-              {isResolving ? (
-                <StopIcon size={16} color={sendButtonIconColor} />
-              ) : (
-                <ArrowUpIcon size={16} color={sendButtonIconColor} />
-              )}
-            </button>
+            Your history will appear here after your first intention
           </div>
+        )}
+      </div>
+
+      <div style={{ padding: 16 }}>
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 8, borderRadius: 16,
+          boxShadow: insetStroke(theme.inputBorder), background: theme.inputSurface,
+          padding: '4px 4px 4px 16px'
+        }}>
+          <input
+            ref={inputRef}
+            {...SDK_UI_MARKER}
+            data-exocor-chat-input="true"
+            data-exocor-text="body"
+            aria-label="Exocor command input"
+            value={input}
+            placeholder="Type your intent..."
+            onChange={event => onInputChange(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                handleSubmit();
+              }
+            }}
+            style={{
+              '--exocor-chat-input-placeholder': theme.inputPlaceholder,
+              flex: 1,
+              minWidth: 0,
+              height: 18,
+              outline: 'none',
+              color: theme.textPrimary,
+              caretColor: theme.textPrimary
+            } as React.CSSProperties}
+          />
+          <button
+            {...SDK_UI_MARKER}
+            type="button"
+            disabled={!isResolving && !canSubmit}
+            onClick={isResolving ? onStop : handleSubmit}
+            aria-label={isResolving ? 'Stop command' : 'Send command'}
+            data-exocor-action="send"
+            style={{
+              '--exocor-surface': theme.sendButtonSurface,
+              '--exocor-hover': theme.sendButtonHoverSurface,
+              '--exocor-pressed': theme.sendButtonPressedSurface,
+              width: 32,
+              height: 32,
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 12
+            } as React.CSSProperties}
+          >
+            <SdkIcon name={isResolving ? 'stop' : 'send'} themeMode={themeMode} />
+          </button>
         </div>
       </div>
     </div>

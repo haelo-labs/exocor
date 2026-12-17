@@ -1,6 +1,6 @@
 import React from 'react';
 import { SDK_UI_MARKER } from '../core/sdkUi';
-import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
+import { insetStroke, resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 
 export type StatusToastVariant = 'planning' | 'executing' | 'done' | 'failed';
 
@@ -13,7 +13,7 @@ interface StatusToastProps {
 }
 
 const LABELS: Record<StatusToastVariant, string> = {
-  planning: 'Planning',
+  planning: 'Planning workflow',
   executing: 'Executing',
   done: 'Done',
   failed: 'Failed'
@@ -47,22 +47,16 @@ export function StatusToast({
     >
       <div
         {...SDK_UI_MARKER}
-        data-exocor-text="toast"
+        data-exocor-text="body-bold"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           minHeight: 34,
           padding: '8px 16px',
           borderRadius: 12,
-          border: `0.5px solid ${isFailed ? theme.toastFailedBorder : theme.toastBorder}`,
           background: isFailed ? theme.toastFailedSurface : theme.toastSurface,
           color: isFailed ? theme.toastFailedText : theme.toastText,
-          boxShadow: theme.launcherShadow,
-          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-          fontSize: 14,
-          lineHeight: 'normal',
-          fontWeight: 400,
-          letterSpacing: '-0.07px',
+          boxShadow: insetStroke(isFailed ? theme.toastFailedBorder : theme.toastBorder, theme.launcherShadow),
           transform: open ? 'translateY(0)' : 'translateY(-12px)',
           opacity: open ? 1 : 0,
           transition: 'transform 180ms ease-out, opacity 160ms ease-out'

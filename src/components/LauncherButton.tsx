@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
+import React from 'react';
+import { insetStroke, resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 import { SDK_UI_MARKER } from '../core/sdkUi';
 import { StatusIndicator, type StatusIndicatorState } from './StatusIndicator';
-import { CloseIcon } from './sdkIcons';
+import { SdkIcon } from './sdkIcons';
 
 interface LauncherButtonProps {
   open: boolean;
@@ -18,9 +18,6 @@ export function LauncherButton({
   themeMode = 'dark'
 }: LauncherButtonProps): JSX.Element {
   const theme = resolveSdkTheme(themeMode);
-  const [isHovered, setIsHovered] = useState(false);
-  const closeIconSize = themeMode === 'light' ? 16 : 20;
-
   return (
     <div
       {...SDK_UI_MARKER}
@@ -36,8 +33,8 @@ export function LauncherButton({
         {...SDK_UI_MARKER}
         type="button"
         onClick={onToggle}
-        onPointerEnter={() => setIsHovered(true)}
-        onPointerLeave={() => setIsHovered(false)}
+        data-exocor-action="launcher"
+        aria-expanded={open}
         aria-label={open ? 'Close Exocor command panel' : 'Open Exocor command panel'}
         style={{
           pointerEvents: 'auto',
@@ -47,16 +44,15 @@ export function LauncherButton({
           width: 48,
           height: 48,
           borderRadius: 16,
-          border: `0.5px solid ${theme.panelBorder}`,
-          background: isHovered ? theme.hoverSurface : theme.panelSurface,
-          boxShadow: theme.launcherShadow,
+          '--exocor-surface': theme.panelSurface,
+          '--exocor-hover': theme.hoverSurface,
+          boxShadow: insetStroke(theme.panelBorder, theme.launcherShadow),
           cursor: 'pointer',
           padding: 0,
-          color: theme.textPrimary,
-          transition: 'background-color 150ms ease, border-color 150ms ease, transform 120ms ease'
-        }}
+          color: theme.textPrimary
+        } as React.CSSProperties}
       >
-        {open ? <CloseIcon size={closeIconSize} color={theme.textPrimary} /> : <StatusIndicator status={status} themeMode={themeMode} />}
+        {open ? <SdkIcon name="close" themeMode={themeMode} /> : <StatusIndicator status={status} themeMode={themeMode} />}
       </button>
     </div>
   );

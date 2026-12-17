@@ -1,4 +1,4 @@
-import { SDK_LIGHT_DOM_STYLES } from './sdkUiStyles';
+import { SDK_FONT_STYLES, SDK_LIGHT_DOM_STYLES } from './sdkUiStyles';
 
 export const SDK_UI_ATTRIBUTE = 'data-exocor-ui';
 export const SDK_UI_SELECTOR = `[${SDK_UI_ATTRIBUTE}="true"]`;
@@ -31,24 +31,20 @@ export function ensureSdkUiStylesInjected(target?: Document | ShadowRoot): void 
   }
 
   const resolvedTarget = target ?? document;
-  const existing =
-    resolvedTarget instanceof Document
-      ? resolvedTarget.getElementById(SDK_STYLE_ELEMENT_ID)
-      : resolvedTarget.querySelector(`#${SDK_STYLE_ELEMENT_ID}`);
-  if (existing instanceof HTMLStyleElement) {
-    if (existing.textContent !== SDK_LIGHT_DOM_STYLES) {
-      existing.textContent = SDK_LIGHT_DOM_STYLES;
-    }
-    return;
-  }
+  const owner = resolvedTarget instanceof Document ? resolvedTarget : resolvedTarget.ownerDocument;
+  ensureStyle(owner, 'exocor-geist-font', SDK_FONT_STYLES);
+  ensureStyle(resolvedTarget, SDK_STYLE_ELEMENT_ID, SDK_LIGHT_DOM_STYLES);
+}
 
-  const style = document.createElement('style');
-  style.id = SDK_STYLE_ELEMENT_ID;
-  style.textContent = SDK_LIGHT_DOM_STYLES;
-  if (resolvedTarget instanceof Document) {
-    resolvedTarget.head.appendChild(style);
-    return;
+function ensureStyle(target: Document | ShadowRoot, id: string, css: string): void {
+  const parent = target instanceof Document ? target.head : target;
+  let style = parent.querySelector<HTMLStyleElement>(`style#${id}`);
+  if (!style) {
+    style = parent.ownerDocument.createElement('style');
+    style.id = id;
+    parent.appendChild(style);
   }
-
-  resolvedTarget.appendChild(style);
+  if (style.textContent !== css) {
+    style.textContent = css;
+  }
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
+import { insetStroke, resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 import { SDK_UI_MARKER } from '../core/sdkUi';
 
 interface ClarificationPromptProps {
@@ -31,7 +31,8 @@ export function ClarificationPrompt({
         transform: 'translateX(-50%)',
         zIndex: 2147483646,
         pointerEvents: 'none',
-        maxWidth: 'calc(100vw - 48px)'
+        width: 'max-content',
+        maxWidth: 'min(760px, calc(100% - 48px))'
       }}
     >
       <div
@@ -40,24 +41,18 @@ export function ClarificationPrompt({
           display: 'inline-flex',
           alignItems: 'flex-start',
           borderRadius,
-          border: `0.5px solid ${theme.clarificationBorder}`,
           background: theme.clarificationSurface,
-          boxShadow: theme.clarificationShadow,
+          boxShadow: insetStroke(theme.clarificationBorder, theme.clarificationShadow),
           color: theme.textPrimary,
           padding,
-          maxWidth: 'min(760px, calc(100vw - 48px))'
+          maxWidth: '100%'
         }}
       >
         <div
           {...SDK_UI_MARKER}
-          data-exocor-text="clarification-prompt"
+          data-exocor-text="h2"
           style={{
             color: theme.textPrimary,
-            fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            fontSize: 20,
-            lineHeight: '28px',
-            fontWeight: 400,
-            letterSpacing: '-0.2px',
             whiteSpace: 'normal',
             wordBreak: 'break-word'
           }}

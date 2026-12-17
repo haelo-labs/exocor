@@ -1,0 +1,88 @@
+:root {
+  font: 13px/1.45 system-ui, sans-serif;
+  color-scheme: light;
+  --page: #fff;
+  --ink: #1b1b1b;
+  --subtle: #636363;
+  --line: #dedede;
+  --hover: #eee;
+  --canvas: #f6f6f6;
+  --grid: #00000014;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #1c1c1c;
+  --ink: #f2f2f2;
+  --subtle: #aaa;
+  --line: #383838;
+  --hover: #333;
+  --canvas: #161616;
+  --grid: #ffffff10;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--page); }
+#root {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  gap: 44px;
+  max-width: 1080px;
+  min-height: 100dvh;
+  align-content: center;
+  padding: 32px;
+  margin: auto;
+}
+
+main {
+  /* Keep the SDK's fixed elements in this canvas, including the full-screen overlay. */
+  contain: layout;
+  min-height: 640px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(circle, var(--grid) 1px, transparent 1px) center / 20px 20px var(--canvas);
+}
+
+aside { display: flex; flex-direction: column; gap: 20px; justify-content: center; }
+h1 { margin: 0; font-size: 21px; letter-spacing: -.04em; font-weight: 650; }
+h1 span { color: var(--subtle); font-weight: 400; }
+.toolbar, .themes, button { display: flex; align-items: center; gap: 8px; }
+.themes { padding: 3px; gap: 2px; background: var(--canvas); border: 1px solid var(--line); border-radius: 11px; flex: 1; }
+.themes button { flex: 1; border-color: transparent; padding: 0 8px; }
+.themes button[aria-pressed='true'] {
+  background: var(--page);
+  box-shadow: 0 1px 3px #0001;
+  border-color: var(--line);
+  color: var(--ink);
+}
+button, select {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  padding: 0 10px;
+  min-height: 32px;
+  cursor: pointer;
+  justify-content: center;
+}
+button:hover { background: var(--hover); }
+.toolbar > button { height: 40px; width: 40px; border-radius: 11px; }
+select { display: none; }
+nav { display: grid; gap: 18px; }
+section { display: flex; flex-wrap: wrap; gap: 6px; }
+h2 { width: 100%; margin: 0 0 2px; color: var(--subtle); font: inherit; }
+nav button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--page); }
+small { border-top: 1px solid var(--line); padding-top: 16px; color: var(--subtle); font-size: 12px; }
+
+@media (max-width: 860px), (max-height: 710px) {
+  #root { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px 1fr; gap: 0; padding: 0; }
+  h1, nav, small, .themes span { display: none; }
+  .toolbar { gap: 4px; padding: 0 4px; }
+  .toolbar > button { height: 34px; width: 34px; }
+  .themes { flex: none; padding: 0; border: 0; }
+  select { display: block; min-width: 0; flex: 1; height: 34px; padding: 0 4px; }
+  main { min-height: 0; border: none; border-top: 1px solid var(--line); border-radius: 0; }
+}

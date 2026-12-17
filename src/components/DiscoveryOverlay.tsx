@@ -35,22 +35,17 @@ export function DiscoveryOverlay({
     >
       <div
         {...SDK_UI_MARKER}
-        data-exocor-text="discovery-overlay"
+        data-exocor-text="h1"
         aria-live="polite"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
           color: theme.textPrimary,
-          fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-          fontSize: 24,
-          fontWeight: 500,
-          lineHeight: '140%',
-          letterSpacing: '-0.36px',
           whiteSpace: 'nowrap'
         }}
       >
-        <span {...SDK_UI_MARKER}>Analyzing app structure...</span>
+        Learning your app...
       </div>
     </div>
   );

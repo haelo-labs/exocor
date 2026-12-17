@@ -25,35 +25,27 @@ export interface SdkTheme {
   launcherShadow: string;
   textPrimary: string;
   textSecondary: string;
-  textMuted: string;
+  intentTitle: string;
   textSubtle: string;
   inputSurface: string;
   inputBorder: string;
-  inputDivider: string;
   inputPlaceholder: string;
   sendButtonSurface: string;
   sendButtonHoverSurface: string;
   sendButtonPressedSurface: string;
-  sendButtonInactiveIcon: string;
-  sendButtonActiveIcon: string;
   clearButtonHoverSurface: string;
   clearButtonPressedSurface: string;
-  clearButtonDefaultIcon: string;
-  clearButtonActiveIcon: string;
+  toggleActiveHover: string;
+  toggleActiveBorder: string;
+  toggleActiveHoverBorder: string;
+  toggleInactiveHover: string;
   toggleActiveBackground: string;
   toggleActiveText: string;
   toggleInactiveBackground: string;
   toggleInactiveText: string;
-  iconMuted: string;
   hoverSurface: string;
   hoverRing: string;
   hoverRingShadow: string;
-  gazeRing: string;
-  gazeGlow: string;
-  gazeCenter: string;
-  gazeClickRing: string;
-  gazeClickGlow: string;
-  gazeClickCenter: string;
   dragRing: string;
   dragGlow: string;
   dragCenter: string;
@@ -67,12 +59,7 @@ export interface SdkTheme {
   clarificationSurface: string;
   clarificationBorder: string;
   clarificationShadow: string;
-  clarificationTextWeight: number;
-  discoverySurface: string;
-  discoveryBorder: string;
   discoveryBackdrop: string;
-  discoveryProgressTrack: string;
-  discoveryProgressBar: string;
   status: {
     idle: StatusTone;
     listening: StatusTone;
@@ -93,35 +80,27 @@ const LIGHT_THEME: SdkTheme = {
   launcherShadow: '1px 2px 16px rgba(0, 0, 0, 0.18)',
   textPrimary: '#161616',
   textSecondary: '#8d8d8d',
-  textMuted: '#8d8d8d',
+  intentTitle: '#000000',
   textSubtle: '#262626',
   inputSurface: '#ffffff',
   inputBorder: 'rgba(0, 0, 0, 0.1)',
-  inputDivider: 'rgba(0, 0, 0, 0.1)',
   inputPlaceholder: '#a8a8a8',
   sendButtonSurface: '#262626',
   sendButtonHoverSurface: '#393939',
   sendButtonPressedSurface: '#161616',
-  sendButtonInactiveIcon: '#a8a8a8',
-  sendButtonActiveIcon: '#ffffff',
   clearButtonHoverSurface: '#f4f4f4',
   clearButtonPressedSurface: '#e0e0e0',
-  clearButtonDefaultIcon: '#161616',
-  clearButtonActiveIcon: '#161616',
+  toggleActiveHover: 'rgba(36, 161, 72, 0.4)',
+  toggleActiveBorder: 'rgba(36, 161, 72, 0.08)',
+  toggleActiveHoverBorder: 'rgba(36, 161, 72, 0.08)',
+  toggleInactiveHover: '#e0e0e0',
   toggleActiveBackground: 'rgba(36, 161, 72, 0.2)',
   toggleActiveText: '#198038',
   toggleInactiveBackground: '#f4f4f4',
   toggleInactiveText: '#8d8d8d',
-  iconMuted: '#8d8d8d',
   hoverSurface: '#f4f4f4',
   hoverRing: '#393939',
   hoverRingShadow: 'rgba(0, 0, 0, 0.2)',
-  gazeRing: '#393939',
-  gazeGlow: '0 0 6px rgba(0, 0, 0, 0.2)',
-  gazeCenter: '#393939',
-  gazeClickRing: '#f1c21b',
-  gazeClickGlow: '0 0 4px rgba(241, 194, 27, 0.35)',
-  gazeClickCenter: '#f1c21b',
   dragRing: '#f1c21b',
   dragGlow: '0 0 10px rgba(241, 194, 27, 0.24)',
   dragCenter: '#f1c21b',
@@ -135,12 +114,7 @@ const LIGHT_THEME: SdkTheme = {
   clarificationSurface: '#fafafa',
   clarificationBorder: 'rgba(0, 0, 0, 0.1)',
   clarificationShadow: '2px 4px 24px rgba(0, 0, 0, 0.2)',
-  clarificationTextWeight: 500,
-  discoverySurface: '#ffffff',
-  discoveryBorder: 'rgba(0, 0, 0, 0.1)',
   discoveryBackdrop: 'rgba(255, 255, 255, 0.1)',
-  discoveryProgressTrack: 'rgba(57, 57, 57, 0.12)',
-  discoveryProgressBar: 'linear-gradient(90deg, rgba(57, 57, 57, 0.05), rgba(57, 57, 57, 0.6), rgba(57, 57, 57, 0.05))',
   status: {
     idle: { dot: '#c6c6c6', ring: 'transparent' },
     listening: { dot: '#42be65', ring: 'rgba(66, 190, 101, 0.3)' },
@@ -158,35 +132,27 @@ const DARK_THEME: SdkTheme = {
   launcherShadow: '1px 2px 16px rgba(0, 0, 0, 0.8)',
   textPrimary: '#f4f4f4',
   textSecondary: '#c6c6c6',
-  textMuted: '#c6c6c6',
+  intentTitle: '#f4f4f4',
   textSubtle: '#f4f4f4',
   inputSurface: '#393939',
   inputBorder: 'rgba(255, 255, 255, 0.1)',
-  inputDivider: 'rgba(255, 255, 255, 0.1)',
   inputPlaceholder: '#c6c6c6',
   sendButtonSurface: '#f4f4f4',
   sendButtonHoverSurface: '#e0e0e0',
   sendButtonPressedSurface: '#c6c6c6',
-  sendButtonInactiveIcon: '#6f6f6f',
-  sendButtonActiveIcon: '#161616',
   clearButtonHoverSurface: '#1a1a1a',
   clearButtonPressedSurface: '#000000',
-  clearButtonDefaultIcon: '#f4f4f4',
-  clearButtonActiveIcon: '#f4f4f4',
+  toggleActiveHover: '#044317',
+  toggleActiveBorder: '#198038',
+  toggleActiveHoverBorder: '#0e6027',
+  toggleInactiveHover: '#262626',
   toggleActiveBackground: '#0e6027',
   toggleActiveText: '#f4f4f4',
   toggleInactiveBackground: '#393939',
   toggleInactiveText: '#a8a8a8',
-  iconMuted: '#c6c6c6',
   hoverSurface: '#161616',
   hoverRing: '#f4f4f4',
   hoverRingShadow: 'rgba(244, 244, 244, 0.2)',
-  gazeRing: '#f4f4f4',
-  gazeGlow: '0 0 6px rgba(255, 255, 255, 0.3)',
-  gazeCenter: '#f4f4f4',
-  gazeClickRing: '#f1c21b',
-  gazeClickGlow: '0 0 4px rgba(241, 194, 27, 0.35)',
-  gazeClickCenter: '#f1c21b',
   dragRing: '#f1c21b',
   dragGlow: '0 0 10px rgba(241, 194, 27, 0.24)',
   dragCenter: '#f1c21b',
@@ -200,12 +166,7 @@ const DARK_THEME: SdkTheme = {
   clarificationSurface: '#262626',
   clarificationBorder: 'rgba(255, 255, 255, 0.1)',
   clarificationShadow: '2px 4px 24px rgba(0, 0, 0, 0.8)',
-  clarificationTextWeight: 500,
-  discoverySurface: '#161616',
-  discoveryBorder: 'rgba(255, 255, 255, 0.1)',
   discoveryBackdrop: 'rgba(0, 0, 0, 0.4)',
-  discoveryProgressTrack: 'rgba(244, 244, 244, 0.12)',
-  discoveryProgressBar: 'linear-gradient(90deg, rgba(244, 244, 244, 0.05), rgba(244, 244, 244, 0.48), rgba(244, 244, 244, 0.05))',
   status: {
     idle: { dot: '#a8a8a8', ring: 'transparent' },
     listening: { dot: '#24a148', ring: 'rgba(66, 190, 101, 0.3)' },
@@ -377,6 +338,12 @@ function inferThemeMode(previousMode: SdkThemeMode): SdkThemeMode {
     return 'light';
   }
   return previousMode;
+}
+
+// Figma strokes sit inside a frame without changing its layout dimensions.
+export function insetStroke(color: string, shadow?: string): string {
+  const stroke = `inset 0 0 0 0.5px ${color}`;
+  return shadow ? `${stroke}, ${shadow}` : stroke;
 }
 
 export function resolveSdkTheme(mode: SdkThemeMode): SdkTheme {

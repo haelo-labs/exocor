@@ -1,6 +1,6 @@
 import React from 'react';
 import { SDK_UI_MARKER } from '../core/sdkUi';
-import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
+import { insetStroke, resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 
 interface VoiceTranscriptBubbleProps {
   visible: boolean;
@@ -24,32 +24,28 @@ export function VoiceTranscriptBubble({
     return null;
   }
 
-  const anchorX = Number.isFinite(x) ? Math.round(x + 22) : 20;
-  const anchorY = Number.isFinite(y) ? Math.round(y - 16) : 20;
-  const bubbleShadow = themeMode === 'light' ? '1px 2px 8px rgba(0, 0, 0, 0.18)' : 'none';
+  const anchorX = Number.isFinite(x) ? Math.round(x + 20) : 20;
+  const anchorY = Number.isFinite(y) ? Math.round(y) : 20;
+  const bubbleShadow = themeMode === 'light' ? '1px 2px 8px rgba(0, 0, 0, 0.18)' : undefined;
 
   return (
     <div
       {...SDK_UI_MARKER}
-      data-exocor-text="ui-body-sm"
+      data-exocor-text="caption-bold"
       aria-hidden="true"
       style={{
         position: 'fixed',
-        left: `clamp(12px, ${anchorX}px, calc(100vw - 312px))`,
-        top: `clamp(12px, ${anchorY}px, calc(100vh - 58px))`,
+        left: `clamp(12px, ${anchorX}px, calc(100% - 12px))`,
+        top: `clamp(24px, ${anchorY}px, calc(100% - 24px))`,
+        transform: `translate(clamp(-100%, calc(100vw - ${anchorX + 12}px - 100%), 0px), -50%)`,
         zIndex: 2147483646,
         pointerEvents: 'none',
-        maxWidth: 300,
+        width: 'max-content',
+        maxWidth: 'min(300px, calc(100% - 24px))',
         borderRadius: 8,
-        border: `0.5px solid ${theme.panelBorder}`,
         background: theme.panelSurface,
         color: theme.textPrimary,
-        boxShadow: bubbleShadow,
-        fontFamily: '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        fontSize: 12,
-        lineHeight: 'normal',
-        fontWeight: 400,
-        letterSpacing: '0.06px',
+        boxShadow: insetStroke(theme.panelBorder, bubbleShadow),
         padding: '4px 8px',
         whiteSpace: 'normal',
         wordBreak: 'break-word'

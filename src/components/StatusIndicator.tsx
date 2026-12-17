@@ -59,8 +59,7 @@ export function StatusIndicator({
           height: 8,
           borderRadius: '50%',
           transform: 'translate(-50%, -50%)',
-          background: tone.dot,
-          animation: shouldPulse ? 'exocor-status-dot-pulse 1.12s ease-in-out infinite' : 'none'
+          background: tone.dot
         }}
       />
     </span>

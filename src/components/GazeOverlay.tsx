@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import React, { type RefObject } from 'react';
+import { SdkIcon } from './sdkIcons';
 import { SDK_UI_MARKER } from '../core/sdkUi';
 import { resolveSdkTheme, type SdkThemeMode } from '../core/sdkTheme';
 
@@ -16,8 +17,6 @@ interface GazeOverlayProps {
   themeMode?: SdkThemeMode;
 }
 
-const DWELL_LOCK_MS = 650;
-
 /** Renders a Figma-aligned gaze cursor with a hover ring and drag indicator. */
 export function GazeOverlay({
   videoRef,
@@ -33,67 +32,6 @@ export function GazeOverlay({
   themeMode = 'dark'
 }: GazeOverlayProps): JSX.Element {
   const theme = resolveSdkTheme(themeMode);
-  const [dwellProgress, setDwellProgress] = useState(0);
-  const dwellStartRef = useRef<number | null>(null);
-  const dwellTargetRef = useRef<string | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (animationFrameRef.current) {
-      window.cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-
-    if (!visible || !isCalibrated || !gazeTarget) {
-      dwellStartRef.current = null;
-      dwellTargetRef.current = null;
-      setDwellProgress(0);
-      return;
-    }
-
-    if (dwellTargetRef.current !== gazeTarget) {
-      dwellTargetRef.current = gazeTarget;
-      dwellStartRef.current = performance.now();
-      setDwellProgress(0);
-    }
-
-    const tick = (): void => {
-      const startedAt = dwellStartRef.current ?? performance.now();
-      const nextProgress = Math.min(1, (performance.now() - startedAt) / DWELL_LOCK_MS);
-      setDwellProgress(nextProgress);
-      if (nextProgress < 1) {
-        animationFrameRef.current = window.requestAnimationFrame(tick);
-      } else {
-        animationFrameRef.current = null;
-      }
-    };
-
-    animationFrameRef.current = window.requestAnimationFrame(tick);
-
-    return () => {
-      if (animationFrameRef.current) {
-        window.cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
-    };
-  }, [gazeTarget, isCalibrated, visible]);
-
-  const cursorTone = useMemo(
-    () =>
-      isPinching || isDragging
-        ? {
-            border: theme.gazeClickRing,
-            glow: theme.gazeClickGlow,
-            center: theme.gazeClickCenter
-          }
-        : {
-            border: theme.gazeRing,
-            glow: theme.gazeGlow,
-            center: theme.gazeCenter
-          },
-    [isDragging, isPinching, theme.gazeCenter, theme.gazeClickCenter, theme.gazeClickGlow, theme.gazeClickRing, theme.gazeGlow, theme.gazeRing]
-  );
-
   const hoverFrameVisible =
     visible &&
     isCalibrated &&
@@ -159,35 +97,23 @@ export function GazeOverlay({
         }}
       >
         <div
+          key={gazeTarget}
           {...SDK_UI_MARKER}
           style={{
             width: 24,
             height: 24,
             borderRadius: '50%',
             position: 'fixed',
-            transform: `translate(-50%, -50%) scale(${1 - dwellProgress * 0.04})`,
-            border: `2px solid ${cursorTone.border}`,
-            boxShadow: cursorTone.glow,
-            background: 'transparent',
-            pointerEvents: 'none',
-            zIndex: 999999,
-            transition: 'transform 90ms ease, border-color 120ms ease, box-shadow 120ms ease'
+            transform: 'translate(-50%, -50%)',
+            animation: visible && isCalibrated && gazeTarget && !isDragging && !isPinching
+              ? 'exocor-gaze-dwell 650ms ease-in-out'
+              : undefined,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
           }}
         >
-          <div
-            {...SDK_UI_MARKER}
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              transform: `translate(-50%, -50%) scale(${1 - dwellProgress * 0.05})`,
-              background: cursorTone.center,
-              transition: 'transform 90ms ease, background-color 120ms ease'
-            }}
-          />
+          <SdkIcon name={isPinching || isDragging ? 'gazeClick' : 'gaze'} themeMode={themeMode} />
         </div>
       </div>
       <div
