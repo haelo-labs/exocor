@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { ModelIntentSource } from '../types';
+import type { ModelIntentSource } from '../types/index.js';
 import { readServerEvents } from './serverEvents';
 
 export const DEFAULT_RESOLVER_MODELS = {

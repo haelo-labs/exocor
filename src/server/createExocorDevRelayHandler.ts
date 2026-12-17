@@ -1,5 +1,5 @@
-import { createExocorResolverEndpoint, type ExocorResolverEndpointOptions } from './createExocorResolverEndpoint';
-import { resolveConfig } from './resolverConfig';
+import { createExocorResolverEndpoint, type ExocorResolverEndpointOptions } from './createExocorResolverEndpoint.js';
+import { resolveConfig } from './resolverConfig.js';
 
 export interface ExocorDevRelayHandlerOptions extends ExocorResolverEndpointOptions {
   allowedOrigins?: string[];

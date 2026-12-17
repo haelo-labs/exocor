@@ -18,7 +18,7 @@ export default defineConfig({
       entry: 'src/index.ts',
       name: 'ExocorSDK',
       formats: ['es', 'cjs'],
-      fileName: (format) => (format === 'es' ? 'index.esm.js' : 'index.js')
+      fileName: (format) => (format === 'es' ? 'index.esm.js' : 'index.cjs')
     },
     rollupOptions: {
       external: [

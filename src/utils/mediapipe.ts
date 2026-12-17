@@ -1105,14 +1105,11 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
     roll: 0,
     pitch: 0
   });
-  const smoothedCursorRef = useRef<CursorPosition>({
-    x: window.innerWidth / 2,
-    y: window.innerHeight / 2
-  });
-  const lastValidCursorRef = useRef<CursorPosition>({
-    x: window.innerWidth / 2,
-    y: window.innerHeight / 2
-  });
+  const initialCursor = typeof window === 'undefined'
+    ? { x: 0, y: 0 }
+    : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  const smoothedCursorRef = useRef<CursorPosition>(initialCursor);
+  const lastValidCursorRef = useRef<CursorPosition>({ ...initialCursor });
   const lastValidGazeTimestampRef = useRef(0);
   const missingFramesRef = useRef(0);
 

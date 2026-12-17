@@ -1,5 +1,5 @@
 import { useSpatialContext } from '../components/SpatialProvider';
-import type { VoiceState } from '../types';
+import type { VoiceState } from '../types/index.js';
 
 /** Returns live voice transcript and listening state. */
 export function useVoice(): VoiceState {

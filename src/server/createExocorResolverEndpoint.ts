@@ -1,5 +1,5 @@
 import { IntentResolver } from '../core/IntentResolver';
-import { resolveConfig, type ExocorResolverEndpointOptions } from './resolverConfig';
+import { resolveConfig, type ExocorResolverEndpointOptions } from './resolverConfig.js';
 import type {
   ExocorFailedStepRequest,
   ExocorFollowUpRequest,
@@ -12,9 +12,9 @@ import type {
   ExocorResolverRequest,
   ExocorResolverStreamEvent
 } from '../core/resolverProtocol';
-import type { IntentResolutionInput, IntentStep, ResolutionPriority } from '../types';
+import type { IntentResolutionInput, IntentStep, ResolutionPriority } from '../types/index.js';
 
-export type { ExocorResolverEndpointOptions } from './resolverConfig';
+export type { ExocorResolverEndpointOptions } from './resolverConfig.js';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',

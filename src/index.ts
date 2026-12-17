@@ -1,14 +1,12 @@
 /**
  * Exocor SDK public entrypoint.
  */
-import './styles.css';
-
-export { SpatialProvider } from './components/SpatialProvider';
-export { useVoice } from './hooks/useVoice';
-export { useGaze } from './hooks/useGaze';
-export { useGesture } from './hooks/useGesture';
-export { useIntent } from './hooks/useIntent';
-export { useDOMMap } from './hooks/useDOMMap';
+export { SpatialProvider } from './components/SpatialProvider.js';
+export { useVoice } from './hooks/useVoice.js';
+export { useGaze } from './hooks/useGaze.js';
+export { useGesture } from './hooks/useGesture.js';
+export { useIntent } from './hooks/useIntent.js';
+export { useDOMMap } from './hooks/useDOMMap.js';
 export type {
   AppMap,
   AppMapRouteSummary,
@@ -35,4 +33,4 @@ export type {
   RouteMap,
   SpatialProviderProps,
   VoiceState
-} from './types';
+} from './types/index.js';

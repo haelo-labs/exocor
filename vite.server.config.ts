@@ -7,6 +7,7 @@ const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.met
 const sdkBuildVersion = packageJson.version || '0.0.0';
 
 export default defineConfig({
+  publicDir: false,
   define: {
     __EXOCOR_SDK_VERSION__: JSON.stringify(sdkBuildVersion)
   },

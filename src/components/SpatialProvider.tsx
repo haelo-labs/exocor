@@ -30,7 +30,7 @@ import type {
   IntentState,
   SpatialProviderProps,
   VoiceState
-} from '../types';
+} from '../types/index.js';
 import { ChatPanel } from './ChatPanel';
 import { LauncherButton } from './LauncherButton';
 import { ClarificationPrompt } from './ClarificationPrompt';
@@ -74,7 +74,7 @@ export function SpatialProvider({
   tools,
   trustPolicy,
   onAppMapped
-}: SpatialProviderProps): JSX.Element {
+}: SpatialProviderProps): React.ReactElement {
   const themeMode = useSdkThemeMode();
   const theme = useMemo(() => resolveSdkTheme(themeMode), [themeMode]);
   const availableModalities = useMemo(

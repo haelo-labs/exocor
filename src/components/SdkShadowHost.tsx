@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ensureSdkUiStylesInjected, SDK_UI_ATTRIBUTE, SDK_UI_MARKER } from '../core/sdkUi';
+
+const useHostLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 interface SdkShadowHostProps {
   children: React.ReactNode;
@@ -20,7 +22,7 @@ export function SdkShadowHost({ children }: SdkShadowHostProps): JSX.Element {
   const portalContainerRef = useRef<HTMLDivElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
+  useHostLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) {
       return;

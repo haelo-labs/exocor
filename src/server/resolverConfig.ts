@@ -1,4 +1,4 @@
-import type { ExocorResolverProvider } from '../core/resolverModel';
+import type { ExocorResolverProvider } from '../core/resolverModel.js';
 
 export interface ExocorResolverEndpointOptions {
   provider?: ExocorResolverProvider;
