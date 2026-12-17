@@ -13,14 +13,14 @@ The SDK checkout and a host application run different commands.
 
 Run `npm ci` once in the SDK checkout, then `npm run webcam`. If Vite is already running, open `/webcam.html` on its local URL. Use a desktop browser with Web Speech support such as Chrome for the voice check. Keep your face and hands in frame in even lighting.
 
-Select **Start camera**, allow video access and face the center of the screen for 40 detected frames. The crosshair button in the video recenters the cursor. The SDK downloads MediaPipe models and WebAssembly at startup and processes camera frames locally. The video preview follows the camera coordinates so you can see which way to move your hand.
+Select **Start camera**, allow video access and face the center of the screen for 40 detected frames. The crosshair button in the video recenters the cursor. The SDK downloads MediaPipe models and WebAssembly at startup and processes camera frames locally. The preview shows the raw camera image. Dragging follows your physical hand direction as you face the screen.
 
 Choose any check in the sidebar. The first four count SDK gestures only. Use your mouse or keyboard for the playground controls.
 
 | Check | Expected result |
 | --- | --- |
 | Gaze & pinch | Move your head slightly to aim. Pinch and release in under 150 ms. The target turns green. |
-| Drag & drop | Aim at the ticket and hold a pinch until the drag ring appears. Move right in the video, then release on the box. The ticket stays there. The playground refreshes the trust policy during the press to test tracking across a rerender. |
+| Drag & drop | Aim at the ticket and hold a pinch until the drag ring appears. Move your hand to your right, back left, then right again. The ticket follows your hand and stays in the box when you release. This also tests tracking during a trust policy update. |
 | Two-hand zoom | Pinch with both hands, spread them apart to reach at least 110%, then bring them back to 100% or lower. |
 | Swipes | Use one open hand. Swipe left, right and diagonally up-right from the middle of the video. Pause a second between gestures. Back, Forward and Escape light up. The playground intercepts the SDK’s history calls to keep you on the page. |
 | Typed command | Open Exocor at the bottom right and submit “Turn green”. The sample turns green. |

@@ -275,6 +275,24 @@ describe('mediapipe virtual pointer helpers', () => {
     ]);
   });
 
+  it('follows the user’s right and left from the pinch anchor without reversing vertical motion', () => {
+    const drag = __FACE_NOSE_CURSOR_TESTING__.calculateDragCursorPoint;
+    const anchor = { x: 320, y: 180 };
+    const hand = { x: 400, y: 300 };
+
+    // A user-facing camera sees the user's right as decreasing image X.
+    expect(drag(anchor, hand, { x: 320, y: 325 })).toEqual({ x: 400, y: 205 });
+    expect(drag(anchor, hand, { x: 480, y: 275 })).toEqual({ x: 240, y: 155 });
+    expect(drag(anchor, hand, hand)).toEqual(anchor);
+  });
+
+  it('keeps mirrored drags within the viewport at both horizontal edges', () => {
+    const drag = __FACE_NOSE_CURSOR_TESTING__.calculateDragCursorPoint;
+    const hand = { x: 100, y: 100 };
+    expect(drag({ x: 8, y: 50 }, hand, { x: 125, y: 100 }).x).toBe(0);
+    expect(drag({ x: window.innerWidth - 8, y: 50 }, hand, { x: 75, y: 100 }).x).toBe(window.innerWidth);
+  });
+
   it('starts drag exactly when the timeout is crossed and catches up to the accumulated hand delta', () => {
     const target = document.createElement('canvas');
     document.body.appendChild(target);
@@ -294,7 +312,7 @@ describe('mediapipe virtual pointer helpers', () => {
     const gesture = __FACE_NOSE_CURSOR_TESTING__.createActivePinchGesture({
       activationTarget: null,
       cursorPoint: { x: 60, y: 90 },
-      handPoint: { x: 14, y: 12 },
+      handPoint: { x: 94, y: 12 },
       hoverStyleTarget: null,
       leafTarget: target,
       pinchDistance: 0.02,
@@ -381,10 +399,10 @@ describe('mediapipe virtual pointer helpers', () => {
     expect(events).toEqual([
       { type: 'pointerdown', clientX: 42, clientY: 58 },
       { type: 'mousedown', clientX: 42, clientY: 58 },
-      { type: 'pointermove', clientX: 44, clientY: 61 },
-      { type: 'mousemove', clientX: 44, clientY: 61 },
-      { type: 'pointerup', clientX: 44, clientY: 61 },
-      { type: 'mouseup', clientX: 44, clientY: 61 }
+      { type: 'pointermove', clientX: 40, clientY: 61 },
+      { type: 'mousemove', clientX: 40, clientY: 61 },
+      { type: 'pointerup', clientX: 40, clientY: 61 },
+      { type: 'mouseup', clientX: 40, clientY: 61 }
     ]);
   });
 
@@ -407,7 +425,7 @@ describe('mediapipe virtual pointer helpers', () => {
     const gesture = __FACE_NOSE_CURSOR_TESTING__.createActivePinchGesture({
       activationTarget: null,
       cursorPoint: { x: 10, y: 10 },
-      handPoint: { x: 0, y: 0 },
+      handPoint: { x: 100, y: 0 },
       hoverStyleTarget: null,
       leafTarget: target,
       pinchDistance: 0.02,
@@ -416,25 +434,25 @@ describe('mediapipe virtual pointer helpers', () => {
     });
 
     __FACE_NOSE_CURSOR_TESTING__.updateActivePinchGesture(gesture, {
-      handPoint: { x: 30, y: 30 },
+      handPoint: { x: 70, y: 30 },
       now: 160,
       pinchDistance: 0.018,
       pinchRatio: 0.18
     });
     __FACE_NOSE_CURSOR_TESTING__.updateActivePinchGesture(gesture, {
-      handPoint: { x: 40, y: 40 },
+      handPoint: { x: 60, y: 40 },
       now: 176,
       pinchDistance: 0.017,
       pinchRatio: 0.17
     });
     __FACE_NOSE_CURSOR_TESTING__.updateActivePinchGesture(gesture, {
-      handPoint: { x: 60, y: 62 },
+      handPoint: { x: 40, y: 62 },
       now: 192,
       pinchDistance: 0.016,
       pinchRatio: 0.16
     });
     __FACE_NOSE_CURSOR_TESTING__.updateActivePinchGesture(gesture, {
-      handPoint: { x: 78, y: 82 },
+      handPoint: { x: 22, y: 82 },
       now: 208,
       pinchDistance: 0.015,
       pinchRatio: 0.15
@@ -598,21 +616,21 @@ describe('mediapipe virtual pointer helpers', () => {
         currentTarget: destination,
         phase: 'start',
         sourceTarget: source,
-        x: 80,
+        x: 20,
         y: 75
       },
       {
         currentTarget: destination,
         phase: 'move',
         sourceTarget: source,
-        x: 95,
+        x: 5,
         y: 85
       },
       {
         currentTarget: destination,
         phase: 'end',
         sourceTarget: source,
-        x: 95,
+        x: 5,
         y: 85
       }
     ]);

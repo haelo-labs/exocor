@@ -392,7 +392,9 @@ function applyStickySnap(point: CursorPosition): CursorPosition {
 
 function calculateDragCursorPoint(startCursorPoint: CursorPosition, startHandPoint: Point, currentHandPoint: Point): CursorPosition {
   return {
-    x: clamp(startCursorPoint.x + (currentHandPoint.x - startHandPoint.x), 0, window.innerWidth),
+    // The front camera sees rightward hand motion as decreasing X. Mirror
+    // the displacement only, keeping the gaze-selected grab point fixed.
+    x: clamp(startCursorPoint.x - (currentHandPoint.x - startHandPoint.x), 0, window.innerWidth),
     y: clamp(startCursorPoint.y + (currentHandPoint.y - startHandPoint.y), 0, window.innerHeight)
   };
 }

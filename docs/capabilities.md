@@ -7,7 +7,7 @@
 | Text | Type a command or answer a clarification in the panel. |
 | Voice | The browser Web Speech API transcribes commands and spoken replies. A transcript shows what the SDK heard. Browser support varies. |
 | Gaze | MediaPipe uses face and nose position to drive a cursor and identify nearby interactive elements. |
-| Gesture | MediaPipe hand tracking recognizes pinches for clicking and dragging. With both gaze and gestures available, the gaze cursor supplies the target. |
+| Gesture | MediaPipe hand tracking recognizes pinches for clicking and dragging. With gaze enabled, the cursor selects the target. Hold a pinch for 150 ms to drag, move your hand in the desired direction and release to drop. |
 
 Use [`modalities`](./getting-started.md#offer-additional-inputs) to choose which inputs are available. The [UI preview](../README.md#preview-the-ui) simulates these states without requesting device access.
 

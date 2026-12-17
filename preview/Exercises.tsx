@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, GripVertica
 
 export const exercises = [
   { title: 'Gaze & pinch', icon: MousePointerClick, guide: 'Move your head slightly to aim at the target. Touch thumb to index finger, then release quickly.' },
-  { title: 'Drag & drop', icon: Move, guide: 'Aim at the ticket and hold a pinch until the drag ring appears. Move right in the video and release over the box.' },
+  { title: 'Drag & drop', icon: Move, guide: 'Aim at the ticket and hold a pinch until the drag ring appears. Move your hand to your right and release over the box.' },
   { title: 'Two-hand zoom', icon: ZoomIn, guide: 'Pinch with both hands near the center of the video. Spread them to 110% or more, then bring them back to 100%.' },
   { title: 'Swipes', icon: Hand, guide: 'With one open hand, swipe left and right, then up-right from the center of the video. Pause a second between swipes.' },
   { title: 'Typed command', icon: Keyboard, guide: 'Open the Exocor panel at bottom right. Type “Turn green” and send it. Watch the color change here.' },
