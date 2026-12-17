@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-Changes since [0.2.1](https://github.com/haelo-labs/exocor/releases/tag/v0.2.1).
+Released December 17, 2026. Changes since [0.2.1](https://github.com/haelo-labs/exocor/releases/tag/v0.2.1).
 
 ### SDK interface
 
+- Fixed horizontal pinch dragging with a front-facing camera. Moving your hand right moves the grabbed item right, and moving left moves it left. The grab point, vertical motion, swipe directions and zoom behavior are unchanged.
 - Updated light and dark command panels, launcher, status messages, clarification prompts, transcript, discovery overlay and gaze feedback.
 - Bundled Geist and the SDK icons. Typography uses explicit weights and spacing with font synthesis and optical sizing disabled.
 - Added a [local preview](./README.md#preview-the-ui) with 21 states in both themes and simulated command execution.

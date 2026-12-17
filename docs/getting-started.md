@@ -1,10 +1,10 @@
 # Getting started
 
-This guide follows `main`. For the published package, see the [0.2.1 guide](https://github.com/haelo-labs/exocor/blob/v0.2.1/docs/getting-started.md).
+This guide covers Exocor 0.3.0. If you already use 0.2.1, review the [upgrade notes](./production.md#upgrade-from-021).
 
 ## Start with typed commands
 
-1. [Install a local build](./local-development.md#install-a-local-build) in an app with React and React DOM 18 or later.
+1. Run `npm install exocor@0.3.0` in an app with React and React DOM 18 or later.
 2. Mount `SpatialProvider` once around the app UI. If your framework distinguishes client and server components, put the provider in a client component.
 3. [Start the local relay](./local-development.md#start-the-relay) or [mount a server route](./production.md#mount-the-resolver) to handle model requests.
 

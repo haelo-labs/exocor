@@ -9,7 +9,7 @@ Exocor is a React SDK that lets people control a web app with text, voice, gaze 
 
 [Getting started](./docs/getting-started.md) · [Local development](./docs/local-development.md) · [Production](./docs/production.md) · [Capabilities](./docs/capabilities.md) · [Security](./docs/security.md)
 
-**Version note** — This guide covers `main`. The [published 0.2.1 release](https://github.com/haelo-labs/exocor/tree/v0.2.1) uses Anthropic. The new UI, OpenAI and Gemini support, and trust controls are [unreleased](./CHANGELOG.md#unreleased).
+**New in [0.3.0](./CHANGELOG.md#030)** — Dragging follows your hand, the command panel has a new look, and the resolver supports Anthropic, OpenAI and Gemini. See the [upgrade guide](./docs/production.md#upgrade-from-021) for changes to model defaults and intent sources.
 
 ## Preview the UI
 
@@ -28,7 +28,11 @@ For examples in host apps, see [Haelo Ops](https://github.com/haelo-labs/haelo-o
 
 ## Add Exocor to a React app
 
-Use React and React DOM 18 or later. Run `npm install exocor` for the published version. To try the changes on `main`, [install a local build](./docs/local-development.md#install-a-local-build).
+Use React and React DOM 18 or later. Install the SDK in your host app.
+
+```sh
+npm install exocor@0.3.0
+```
 
 Start with typed commands. Mount `SpatialProvider` inside any app providers your actions depend on.
 
@@ -59,7 +63,7 @@ The resolver runs on your server or in the local development relay. Choose **one
 
 Set `EXOCOR_MODEL` to override the selected provider’s model. Planning, clarification, retries and follow-ups use that provider throughout. Exocor never switches providers automatically.
 
-For local development, add the provider and key to the **host app’s** `.env.local`. For example, with the local build installed, use the following settings for OpenAI.
+For local development, add the provider and key to the **host app’s** `.env.local`. For OpenAI, use the following settings.
 
 ```dotenv
 EXOCOR_PROVIDER=openai

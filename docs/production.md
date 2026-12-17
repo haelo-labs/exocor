@@ -1,6 +1,6 @@
 # Production setup
 
-Use the client and server from the same SDK build. The provider options below apply to [the unreleased changes on main](../CHANGELOG.md#unreleased).
+Use the client and server from the same SDK build. [Exocor 0.3.0](../CHANGELOG.md#030) supports Anthropic, OpenAI and Gemini.
 
 ## Mount the resolver
 
