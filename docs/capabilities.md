@@ -1,48 +1,41 @@
 # Capabilities
 
-## Voice
-- Uses the browser Web Speech API for speech recognition.
-- Supports spoken commands and spoken clarification follow-ups.
-- Shows transcript and status feedback inside the SDK UI.
+## Inputs
 
-## Gaze
-- Uses MediaPipe face tracking and nose position to drive a cursor.
-- Maps gaze to the nearest interactive host element.
-- Surfaces live gaze state through `useGaze()`.
-- Can be turned on or off at runtime from the SDK chat panel when the host app exposes gaze.
+| Input | How it works |
+| --- | --- |
+| Text | Type a command or answer a clarification in the panel. |
+| Voice | The browser Web Speech API transcribes commands and spoken replies. A transcript shows what the SDK heard. Browser support varies. |
+| Gaze | MediaPipe uses face and nose position to drive a cursor and identify nearby interactive elements. |
+| Gesture | MediaPipe hand tracking recognizes pinches for clicking and dragging. With both gaze and gestures available, the gaze cursor supplies the target. |
 
-## Gesture
-- Uses MediaPipe hand tracking.
-- Supports pinch-based click and drag interactions.
-- Surfaces live gesture state through `useGesture()`.
-- Can be turned on or off at runtime from the SDK chat panel when the host app exposes gesture. When both gaze and gesture are available, gesture is gated by gaze.
+Use [`modalities`](./getting-started.md#offer-additional-inputs) to choose which inputs are available. The [UI preview](../README.md#preview-the-ui) simulates these states without requesting device access.
 
-## Planning And Execution
-- Builds an app map of routes, buttons, forms, tabs, filters, and reusable modal surfaces.
-- Prefers app-map-aware planning first, then uses live DOM execution where needed.
-- Supports streamed planning, clarification, stale-map refresh, dynamic follow-up steps, and cooperative stop from the SDK chat UI.
+## Planning and execution
 
-## Explicit Tools
-- Supports provider-level app-native tools passed to `SpatialProvider`.
-- Tools can be global or route-specific.
-- Route-specific tools remain visible even when the current route is different.
-- Tool handlers stay local to the host app and are not sent to the resolver.
+Exocor discovers routes, controls, forms and reusable surfaces. It combines this app map with live page context and [registered tools](./getting-started.md#register-app-actions).
 
-## Execution Model Today
-- Exact no-arg tool shortcuts can execute directly when they uniquely match.
-- A unique strong preferred tool can become the authoritative execution path if Exocor can resolve and validate its required arguments safely.
-- When a route-specific preferred tool is off-route, Exocor can navigate first and then invoke the tool.
-- If a tool is ambiguous, missing required arguments, or cannot safely cover the task, Exocor falls back to clarification, planner-led app-map execution, and DOM execution as needed.
+- An exact, unique match for a tool without parameters can run directly.
+- For a strong tool match, Exocor can resolve and validate arguments, navigate to the tool’s route and invoke its handler locally.
+- If the request is ambiguous, Exocor can ask for clarification. Other commands can use the app map and live DOM, refresh stale information and plan follow-up steps when new elements appear.
+- [The configured resolver](../README.md#choose-a-resolver) can stream steps before the full plan is ready. Stop cancels remaining work. An already completed action stays in effect.
 
-## SDK UI
-- Renders chat, toasts, discovery overlay, voice transcript, gaze overlay, and clarification prompt UI.
-- Lets the user stop an active resolve or execute run from the chat panel without changing already-completed host actions.
-- Uses a shadow root so host CSS does not restyle the SDK.
-- Excludes SDK UI from DOM scanning and app-map discovery.
+## SDK interface
 
-## Hooks
-- `useVoice()`
-- `useGaze()`
-- `useGesture()`
-- `useIntent()`
-- `useDOMMap()`
+The launcher opens the command panel. Expand a command to see its steps. Use **Clear** to remove history and pending clarification prompts. Toasts show progress while the panel is closed.
+
+The panel, overlays and launcher use a shadow root and bundled Geist typography. The SDK samples the host page’s background to select light or dark mode. Host styles and fonts can stay unchanged. Browser and operating system font rendering can still vary.
+
+## React hooks
+
+Import these hooks from `exocor` and use them inside `SpatialProvider`.
+
+| Hook | What it exposes |
+| --- | --- |
+| `useIntent()` | `execute(command)`, the last intent, progress and resolution state |
+| `useDOMMap()` | Discovered elements and routes |
+| `useVoice()` | Transcript, listening state and confidence |
+| `useGaze()` | Current target, cursor coordinates and calibration state |
+| `useGesture()` | Current gesture, hand and confidence |
+
+See [security and privacy](./security.md) for what the SDK stores locally, which context can reach the resolver and how to limit it.

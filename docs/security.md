@@ -1,42 +1,51 @@
-# Security Model
+# Security and privacy
 
-## Browser Keys Are Not Supported
-Exocor keeps provider credentials and model selection on the server. Browser requests cannot override the configured provider, key or model.
+## Credentials and access
 
-That means:
-- no `apiKey` prop
-- no provider key with a public prefix such as `VITE_` or `NEXT_PUBLIC_`
-- no `window` global key injection
-- no localStorage-based key flow
+Keep the selected [provider key](../README.md#choose-a-resolver) in your server environment or a server-side secret manager. For the local relay, use the host app’s untracked `.env.local`. Avoid public environment prefixes such as `VITE_` or `NEXT_PUBLIC_`. Never put keys in client props, browser storage or window globals.
 
-## Local Development
-For localhost testing, Exocor provides `npx exocor dev`.
+The browser cannot choose the model, key or provider for the built-in endpoint. The host app must authenticate the resolver route, limit requests and enforce access to application data. The local development relay accepts loopback origins and is intended for local use only.
 
-- The relay reads the selected provider’s `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` from the host app environment.
-- The browser talks to the relay.
-- The real model key stays out of the frontend bundle.
+## What leaves the app
 
-## Production
-In production, the host app should expose a secure backend route, typically `/api/exocor/resolve`, using `createExocorResolverEndpoint`.
+The selected provider receives command text and context that can include the current route, available controls, form fields, tool descriptions and app map. Retries and follow-ups go to the same provider. Exocor compacts context to limit request size. Sensitive information may still be present.
 
-The selected provider receives command text and the shaped application context. Exocor keeps retry and follow-up requests with that provider. A missing key or unknown provider fails the configuration check even when another provider’s key is available.
+Browser speech recognition has its own processing and permission model. Review the browser’s speech service and camera behavior before enabling these inputs for sensitive workflows.
 
-## Context Budgeting
-- Exocor now keeps resolver requests compact by default. Route, tool, runtime, app-map, and live DOM context are compacted internally before each model call.
-- Token budgeting is internal to Exocor rather than a public SDK setting. The SDK preserves the same core context classes while sending a denser representation.
+## Trust controls
 
-## Trust Controls
-- `trustPolicy.neverScan` excludes matching subtrees from live DOM scanning and app-map discovery.
-- `trustPolicy.neverSend` strips matching subtrees from resolver payloads and debug reports while still allowing local execution paths to use them.
-- `trustPolicy.redact` masks selected labels, values, placeholders, names, and related fields before requests are sent.
-- `trustPolicy.features.remoteResolver` can disable remote planning entirely.
-- `trustPolicy.features.appMapDiscovery`, `liveDomScanning`, `reactHints`, `routerHints`, and `tools` let developers disable specific discovery or inference paths without removing the rest of Exocor.
+Configure `trustPolicy` on `SpatialProvider`. For example, exclude a private section, keep local-only controls available in the browser, and mask the email field in resolver context.
 
-## Isolation
-- Exocor UI is rendered in a shadow root to prevent host CSS leakage.
-- SDK-owned elements are excluded from DOM scanning and app-map discovery.
-- Persisted chat history is scoped per host app so different localhost apps do not share history.
+```tsx
+<SpatialProvider
+  trustPolicy={{
+    neverScan: ['[data-exocor-private]'],
+    neverSend: ['[data-local-only]'],
+    redact: [
+      { selector: 'input[name="email"]', fields: ['value', 'placeholder'] }
+    ],
+    features: { reactHints: false }
+  }}
+>
+  <App />
+</SpatialProvider>
+```
 
-## Debug Logging
-- With `debug` enabled, Exocor logs a lightweight resolver context report with estimated token usage, included sections, and anything dropped or redacted.
-- Raw resolver context is not logged by default.
+- `neverScan` excludes matching subtrees from live DOM scans and app-map discovery.
+- `neverSend` filters matching elements from the resolver context while keeping them available locally.
+- `redact` replaces selected fields with `[redacted]` or a custom `replace` string. Supported fields are `label`, `text`, `value`, `placeholder`, `ariaLabel` and `name`.
+- `features` can disable `remoteResolver`, `appMapDiscovery`, `liveDomScanning`, `reactHints`, `routerHints` or `tools`. Each defaults to enabled.
+
+Selector rules apply to the corresponding UI context. They cannot remove secrets typed into commands, copied into URLs or embedded in tool descriptions. Inspect outgoing requests with synthetic data before deploying. When remote planning is unsuitable, set `features.remoteResolver` to `false`.
+
+## Actions and cancellation
+
+Treat model output and tool arguments as untrusted input. Validate arguments and enforce authorization for every action. A tool’s `safety` value gives the planner context. Your app remains responsible for confirming sensitive changes, including those available through ordinary UI controls.
+
+A streamed command can start executing before the full plan arrives. **Stop** cancels remaining work. An action already in progress may still finish. Use idempotent handlers for writes and check the result before retrying.
+
+## Storage and diagnostics
+
+The SDK renders in a shadow root and excludes its own UI from scanning. It stores command history and input preferences in browser local storage scoped to the app. People sharing a browser profile may see prior commands. **Clear** removes panel history, leaving completed host actions and any external records intact.
+
+Client debugging can report estimated token usage, included sections and redactions. Server and relay debugging may log commands and application context. Keep diagnostics off in production and avoid sharing logs that contain user data.
