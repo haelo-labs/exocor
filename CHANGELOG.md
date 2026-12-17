@@ -9,6 +9,7 @@ Changes since [0.2.1](https://github.com/haelo-labs/exocor/releases/tag/v0.2.1).
 - Updated light and dark command panels, launcher, status messages, clarification prompts, transcript, discovery overlay and gaze feedback.
 - Bundled Geist and the SDK icons. Typography uses explicit weights and spacing with font synthesis and optical sizing disabled.
 - Added a [local preview](./README.md#preview-the-ui) with 21 states in both themes and simulated command execution.
+- Added a [webcam playground](./docs/local-development.md#test-with-a-webcam) with six guided checks and an optional AI relay test.
 
 ### Command resolution
 
@@ -23,6 +24,7 @@ Changes since [0.2.1](https://github.com/haelo-labs/exocor/releases/tag/v0.2.1).
 - `IntentSource` now includes `openai` and `gemini`. Review exhaustive switches and [upgrade guidance](./docs/production.md#upgrade-from-021).
 - Fixed CommonJS client loading, strict TypeScript imports and server rendering without a browser window. The optional `exocor/style.css` import remains available.
 - Fixed runtime cleanup when the provider unmounts and added checks for built package exports and live provider access.
+- Kept gaze and pinch tracking active when a host updates its trust policy. Stopping during startup now releases delayed camera streams and prevents a cancelled session from restarting.
 
 ## 0.2.1
 

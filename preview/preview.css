@@ -76,6 +76,7 @@ section { display: flex; flex-wrap: wrap; gap: 6px; }
 h2 { width: 100%; margin: 0 0 2px; color: var(--subtle); font: inherit; }
 nav button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--page); }
 small { border-top: 1px solid var(--line); padding-top: 16px; color: var(--subtle); font-size: 12px; }
+small a { display: block; color: var(--ink); margin-top: 8px; }
 
 @media (max-width: 860px), (max-height: 710px) {
   #root { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px 1fr; gap: 0; padding: 0; }

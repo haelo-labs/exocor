@@ -22,6 +22,8 @@ npm run dev
 
 Switch between 21 states in light and dark mode. Expand a command to see its steps, reply to a clarification or stop a simulated run. The preview uses the SDK components and bundled Geist font. It needs no API key, camera or microphone.
 
+For a hands-on test, run `npm run webcam` or follow **Open webcam playground** in the preview. Select **Start camera** and follow six [guided checks](./docs/local-development.md#test-with-a-webcam) for gaze, pinch clicks, drag and drop, zoom, swipes, typing and voice. The checks work without an AI key.
+
 For examples in host apps, see [Haelo Ops](https://github.com/haelo-labs/haelo-ops-demo) and the [3D Viewer](https://github.com/haelo-labs/3d-viewer-demo).
 
 ## Add Exocor to a React app

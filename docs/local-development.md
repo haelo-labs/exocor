@@ -5,8 +5,32 @@ The SDK checkout and a host application run different commands.
 | Working directory | Command | Purpose |
 | --- | --- | --- |
 | Exocor checkout | `npm ci` then `npm run dev` | Open the interactive UI preview with simulated commands |
+| Exocor checkout | `npm run webcam` | Open the webcam playground with the current SDK source |
 | Host app | `npx exocor dev` | Run the local relay using the installed SDK and a real provider |
 | Host app | Your app’s normal start command | Run the app that renders `SpatialProvider` |
+
+## Test with a webcam
+
+Run `npm ci` once in the SDK checkout, then `npm run webcam`. If Vite is already running, open `/webcam.html` on its local URL. Use a desktop browser with Web Speech support such as Chrome for the voice check. Keep your face and hands in frame in even lighting.
+
+Select **Start camera**, allow video access and face the center of the screen for 40 detected frames. The crosshair button in the video recenters the cursor. The SDK downloads MediaPipe models and WebAssembly at startup and processes camera frames locally. The video preview follows the camera coordinates so you can see which way to move your hand.
+
+Choose any check in the sidebar. The first four count SDK gestures only. Use your mouse or keyboard for the playground controls.
+
+| Check | Expected result |
+| --- | --- |
+| Gaze & pinch | Move your head slightly to aim. Pinch and release in under 150 ms. The target turns green. |
+| Drag & drop | Aim at the ticket and hold a pinch until the drag ring appears. Move right in the video, then release on the box. The ticket stays there. The playground refreshes the trust policy during the press to test tracking across a rerender. |
+| Two-hand zoom | Pinch with both hands, spread them apart to reach at least 110%, then bring them back to 100% or lower. |
+| Swipes | Use one open hand. Swipe left, right and diagonally up-right from the middle of the video. Pause a second between gestures. Back, Forward and Escape light up. The playground intercepts the SDK’s history calls to keep you on the page. |
+| Typed command | Open Exocor at the bottom right and submit “Turn green”. The sample turns green. |
+| Voice command | Select **Enable voice**, open Exocor and turn on **Voice**. Allow microphone access and say “Turn blue”. The sample turns blue. Your browser may send audio to its speech service. |
+
+Use **Reset** to repeat the checks. **Stop session** releases the camera and microphone. If you stop while a permission dialog is open, dismiss the browser prompt. Any late camera stream is released. If tracking is paused, check that Gaze and Gesture are on in the SDK panel. If access was denied, update site permissions and restart the session.
+
+### Optional AI check
+
+The six checks use local actions. To try a real model, configure one [provider](../README.md#choose-a-resolver) in the SDK checkout’s untracked `.env.local`. In a separate terminal run `npm run build` and `node bin/exocor.js dev`. Return to **Typed command**, select **Connect relay**, check the provider name and reopen the Exocor panel. Try “Set the sample label to Launch”. The sample should display **Launch**. This request sends the command and page context to your provider and may incur charges. Disconnect or leave the typed check to disable the relay in the playground. Stop the CLI with Ctrl+C.
 
 ## Install a local build
 

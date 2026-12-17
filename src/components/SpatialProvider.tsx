@@ -58,6 +58,18 @@ interface SpatialContextValue {
   gesture: GestureState;
   intent: IntentState;
   domMap: DOMMapState;
+  // Internal diagnostics for the development playground. Reuse the SDK's
+  // camera stream instead of opening a second device or recording frames.
+  tracking: {
+    videoRef: React.RefObject<HTMLVideoElement>;
+    status: string;
+    error: string;
+    isTracking: boolean;
+    isDragging: boolean;
+    recalibrate: () => void;
+  };
+  activeModalities: Record<'voice' | 'gaze' | 'gesture', boolean>;
+  latestCommand?: { inputMethod: string; createdAt: number; status: string; command: string };
 }
 
 const SpatialContext = createContext<SpatialContextValue | null>(null);
@@ -408,11 +420,15 @@ export function SpatialProvider({
     return matchedElement?.rect || null;
   }, [domMap.elements, gaze.gazeTarget]);
 
+  const { videoRef, status, error, isTracking, isDragging, recalibrate } = pointerTracker;
   const contextValue = useMemo<SpatialContextValue>(
     () => ({
       voice,
       gaze,
       gesture,
+      tracking: { videoRef, status, error, isTracking, isDragging, recalibrate },
+      activeModalities,
+      latestCommand: commandHistory[0],
       intent: {
         lastIntent,
         isResolving,
@@ -428,6 +444,14 @@ export function SpatialProvider({
       }
     }),
     [
+      videoRef,
+      status,
+      error,
+      isTracking,
+      isDragging,
+      recalibrate,
+      activeModalities,
+      commandHistory,
       domMap.elements,
       domMap.routes,
       executeCommand,

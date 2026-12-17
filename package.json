@@ -44,6 +44,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "webcam": "vite --host 127.0.0.1 --open /webcam.html",
     "build": "npm run clean:dist && npm run build:types && vite build && vite build --config vite.server.config.ts",
     "clean:dist": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build:types": "tsc -p tsconfig.build.json --emitDeclarationOnly --declaration --declarationMap false",

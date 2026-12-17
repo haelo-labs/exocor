@@ -196,7 +196,10 @@ function Preview() {
             </section>
           ))}
         </nav>
-        <small>Simulated commands · No device access</small>
+        <small>
+          Simulated commands · No device access
+          {location.protocol !== 'file:' && <a href="/webcam.html">Open webcam playground ↗</a>}
+        </small>
       </aside>
       <Simulation key={`${scene}-${revision}`} scene={scene} themeMode={theme} />
     </>
