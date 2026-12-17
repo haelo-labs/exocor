@@ -1069,7 +1069,13 @@ function mirrorHoverStyles(): void {
   document.head.appendChild(style);
 }
 
-export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNoseCursorController {
+const DEFAULT_CURSOR_OPTIONS: FaceNoseCursorOptions = {};
+
+function stopCameraStream(stream: MediaStream): void {
+  stream.getTracks().forEach((track) => track.stop());
+}
+
+export function useFaceNoseCursor(options: FaceNoseCursorOptions = DEFAULT_CURSOR_OPTIONS): FaceNoseCursorController {
   const gestureEnabled = options.gestureEnabled !== false;
   const videoRef = useRef<HTMLVideoElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -1078,7 +1084,7 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
   const handLandmarkerRef = useRef<HandLandmarkerInstance | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const isTrackingRef = useRef(false);
+  const sessionRef = useRef<AbortController | null>(null);
   const isPinchingRef = useRef(false);
   const lastPinchClickRef = useRef(0);
   const lastSwipeGestureAtMsRef = useRef(-Infinity);
@@ -1323,18 +1329,25 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
   }, [options, resetNeutralTracking, updateStatus]);
 
   const stopTracking = useCallback(() => {
-    isTrackingRef.current = false;
+    sessionRef.current?.abort();
+    sessionRef.current = null;
     isPinchingRef.current = false;
     lastPinchClickRef.current = 0;
     lastSwipeGestureAtMsRef.current = -Infinity;
-    if (animationFrameRef.current) {
+    if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
     }
 
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      stopCameraStream(streamRef.current);
       streamRef.current = null;
+    }
+
+    // Keep only fully initialized model pairs for the next start.
+    if (landmarkerRef.current && !handLandmarkerRef.current) {
+      landmarkerRef.current.close();
+      landmarkerRef.current = null;
     }
 
     const video = videoRef.current;
@@ -1659,13 +1672,7 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
     ]
   );
 
-  const trackFrame = useCallback(() => {
-    const video = videoRef.current;
-    const landmarker = landmarkerRef.current;
-    if (!video || !landmarker || !isTrackingRef.current) {
-      return;
-    }
-
+  const processVideoFrame = useCallback((video: HTMLVideoElement, landmarker: FaceLandmarkerInstance) => {
     if (video.readyState >= 2 && video.currentTime !== lastVideoTimeRef.current) {
       const now = performance.now();
       const result = landmarker.detectForVideo(video, now);
@@ -1723,18 +1730,27 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
         processHandLandmarks(handResult);
       }
     }
-
-    animationFrameRef.current = requestAnimationFrame(trackFrame);
-  }, [clearHoverDispatchTarget, clearHoveredTarget, gestureEnabled, processHandLandmarks, processLandmarks, updateStatus]);
+  }, [clearHoverDispatchTarget, clearHoveredTarget, gestureEnabled, options, processHandLandmarks, processLandmarks, updateStatus]);
 
   const startTracking = useCallback(async () => {
-    if (isTrackingRef.current || isLoading) {
+    if (sessionRef.current) {
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('This browser does not support camera access.');
       return;
     }
+
+    // The browser permission prompt and MediaPipe loaders can't be cancelled.
+    // Each continuation must release late results without touching a newer run.
+    const session = new AbortController();
+    sessionRef.current = session;
+    const { signal } = session;
+    const failTracking = (error: unknown) => {
+      if (signal.aborted) return;
+      setError(error instanceof Error ? error.message : 'Camera tracking failed.');
+      stopTracking();
+    };
 
     setError('');
     setIsLoading(true);
@@ -1743,7 +1759,8 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
     try {
       if (!landmarkerRef.current) {
         const vision = await FilesetResolver.forVisionTasks(WASM_BASE_PATH);
-        landmarkerRef.current = (await FaceLandmarker.createFromOptions(vision, {
+        if (signal.aborted) return;
+        const face = await FaceLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath: FACE_MODEL_PATH
           },
@@ -1752,9 +1769,14 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
           minFaceDetectionConfidence: 0.5,
           minFacePresenceConfidence: 0.5,
           minTrackingConfidence: 0.5
-        })) as unknown as FaceLandmarkerInstance;
+        });
+        if (signal.aborted) {
+          face.close();
+          return;
+        }
+        landmarkerRef.current = face;
 
-        handLandmarkerRef.current = (await HandLandmarker.createFromOptions(vision, {
+        const hands = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath: HAND_MODEL_PATH
           },
@@ -1763,7 +1785,12 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
           minHandDetectionConfidence: 0.5,
           minHandPresenceConfidence: 0.5,
           minTrackingConfidence: 0.5
-        })) as unknown as HandLandmarkerInstance;
+        });
+        if (signal.aborted) {
+          hands.close();
+          return;
+        }
+        handLandmarkerRef.current = hands;
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1774,7 +1801,14 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
         },
         audio: false
       });
+      if (signal.aborted) {
+        stopCameraStream(stream);
+        return;
+      }
       streamRef.current = stream;
+      for (const track of stream.getTracks()) {
+        track.addEventListener('ended', stopTracking, { signal });
+      }
 
       const video = videoRef.current;
       if (!video) {
@@ -1782,6 +1816,7 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
       }
       video.srcObject = stream;
       await video.play();
+      if (signal.aborted) return;
       mirrorHoverStyles();
 
       lastVideoTimeRef.current = -1;
@@ -1803,20 +1838,29 @@ export function useFaceNoseCursor(options: FaceNoseCursorOptions = {}): FaceNose
       setCursorPosition(dragCursorRef.current, { x: -1000, y: -1000 });
       recalibrate();
 
+      const trackFrame = () => {
+        if (signal.aborted) return;
+        const landmarker = landmarkerRef.current;
+        if (!landmarker || !videoRef.current) {
+          stopTracking();
+          return;
+        }
+        try {
+          processVideoFrame(videoRef.current, landmarker);
+          if (!signal.aborted) animationFrameRef.current = requestAnimationFrame(trackFrame);
+        } catch (error) {
+          failTracking(error);
+        }
+      };
+      if (signal.aborted) return;
       setIsTracking(true);
-      isTrackingRef.current = true;
       setShowCursor(true);
       setIsLoading(false);
       animationFrameRef.current = requestAnimationFrame(trackFrame);
     } catch (trackingError) {
-      // eslint-disable-next-line no-console
-      console.error(trackingError);
-      const message = trackingError instanceof Error ? trackingError.message : 'Failed to start nose tracking.';
-      setError(message);
-      setIsLoading(false);
-      stopTracking();
+      failTracking(trackingError);
     }
-  }, [isLoading, options, recalibrate, resetZoomGesture, stopTracking, trackFrame, updateStatus]);
+  }, [options, processVideoFrame, recalibrate, resetZoomGesture, stopTracking, updateStatus]);
 
   useEffect(() => {
     return () => {
