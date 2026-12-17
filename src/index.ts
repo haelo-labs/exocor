@@ -26,6 +26,7 @@ export type {
   GestureState,
   IntentAction,
   IntentPlan,
+  IntentSource,
   IntentState,
   IntentStep,
   Modality,

@@ -110,7 +110,7 @@ describe('resolveCommandPlan', () => {
           type: 'dom_steps' as const,
           resolutionPriority: 'route_then_dom' as const,
           plan: {
-            source: 'claude' as const,
+            source: 'openai' as const,
             rawCommand: 'submit the form',
             confidence: 0.92,
             steps: [plannedStep]
@@ -182,6 +182,7 @@ describe('resolveCommandPlan', () => {
     }
 
     expect(result.resolutionPriority).toBe('route_then_dom');
+    expect(result.plan.source).toBe('openai');
     expect(result.plan.steps).toEqual([plannedStep]);
     expect(result.initialExecutionResult).toEqual(streamedExecutionResult);
   });

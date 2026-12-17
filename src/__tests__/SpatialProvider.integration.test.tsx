@@ -760,8 +760,8 @@ describe('SpatialProvider integration', () => {
       reason: 'No preferred tool intent configured for this test.'
     }));
     resolvePreferredToolRetrySpy = vi.fn(async () => []);
-    resolveForFailedStepSpy = vi.fn(async () => []);
-    resolveForNewElementsSpy = vi.fn(async () => []);
+    resolveForFailedStepSpy = vi.fn(async () => ({ steps: [] }));
+    resolveForNewElementsSpy = vi.fn(async () => ({ steps: [] }));
   });
 
   afterEach(() => {
@@ -2348,21 +2348,23 @@ describe('SpatialProvider integration', () => {
       },
       resolutionPriority: 'app_map_only'
     });
-    resolveForFailedStepSpy.mockResolvedValueOnce([
-      {
-        action: 'navigate',
-        target: '/tickets',
-        value: null,
-        waitForDOM: true,
-        reason: 'navigate to tickets'
-      },
-      {
-        action: 'tool',
-        toolId: 'createTicket',
-        args: { title: 'Pump Failure' },
-        reason: 'use explicit app-native tool'
-      }
-    ]);
+    resolveForFailedStepSpy.mockResolvedValueOnce({
+      steps: [
+        {
+          action: 'navigate',
+          target: '/tickets',
+          value: null,
+          waitForDOM: true,
+          reason: 'navigate to tickets'
+        },
+        {
+          action: 'tool',
+          toolId: 'createTicket',
+          args: { title: 'Pump Failure' },
+          reason: 'use explicit app-native tool'
+        }
+      ]
+    });
 
     render(
       <SpatialProvider

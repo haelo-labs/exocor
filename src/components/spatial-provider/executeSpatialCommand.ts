@@ -315,7 +315,6 @@ export async function executeSpatialCommand({
 
     let resolvedPlan: IntentPlan | null = null;
     let resolutionPriority: ResolutionPriority = deterministicResolution ? deterministicResolution.resolutionPriority : 'dom_only';
-    let latestIntentSource: IntentAction['source'] = deterministicResolution ? 'deterministic' : 'claude';
     let initialExecutionResult = null as Awaited<ReturnType<ActionExecutor['executeSequence']>> | null;
     let usedAuthoritativePreferredTool = false;
     const handleClarificationRequest = (question: string, traceLabel: string): true => {
@@ -351,16 +350,17 @@ export async function executeSpatialCommand({
     if (planResolution.status === 'clarification_requested') {
       return true;
     }
+    if (planResolution.status === 'stream_interrupted') {
+      return feedback.finishFailure('Planning was interrupted. Check completed actions before retrying.');
+    }
 
     if (planResolution.status === 'planned') {
       resolvedPlan = planResolution.plan;
       resolutionPriority = planResolution.resolutionPriority;
-      latestIntentSource = planResolution.latestIntentSource;
       initialExecutionResult = planResolution.initialExecutionResult;
       usedAuthoritativePreferredTool = planResolution.usedAuthoritativePreferredTool;
     } else {
       resolutionPriority = planResolution.resolutionPriority;
-      latestIntentSource = planResolution.latestIntentSource;
       usedAuthoritativePreferredTool = planResolution.usedAuthoritativePreferredTool;
     }
 
@@ -395,7 +395,8 @@ export async function executeSpatialCommand({
     }
 
     if (
-      latestIntentSource === 'claude' &&
+      resolvedPlan.source !== 'deterministic' &&
+      resolvedPlan.source !== 'manual' &&
       !usedAuthoritativePreferredTool &&
       strongPreferredTool &&
       planUsesTool(resolvedPlan, strongPreferredTool.id)
@@ -448,7 +449,7 @@ export async function executeSpatialCommand({
       result,
       plannedSteps: resolvedPlan.steps,
       completedStepsHistory,
-      latestIntentSource,
+      latestIntentSource: resolvedPlan.source,
       availableAppMap,
       resolutionPriority,
       allowDynamicReplan,
@@ -467,7 +468,7 @@ export async function executeSpatialCommand({
     });
     result = recoveryResult.result;
     availableAppMap = recoveryResult.availableAppMap;
-    latestIntentSource = recoveryResult.latestIntentSource;
+    const latestIntentSource = recoveryResult.latestIntentSource;
     completedStepsHistory.splice(0, completedStepsHistory.length, ...recoveryResult.completedStepsHistory);
 
     const latestStep = completedStepsHistory.at(-1);

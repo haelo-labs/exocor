@@ -35,8 +35,8 @@ describe('recoverCommandExecution', () => {
       successDescription: 'ticket assigned'
     };
     const resolver = {
-      resolveForFailedStep: vi.fn(async () => [retryStep]),
-      resolveForNewElements: vi.fn(async () => [])
+      resolveForFailedStep: vi.fn(async () => ({ steps: [retryStep], source: 'gemini' })),
+      resolveForNewElements: vi.fn(async () => ({ steps: [] }))
     };
     const executeSequence = vi.fn(async () => retriedResult);
 
@@ -112,7 +112,7 @@ describe('recoverCommandExecution', () => {
         resolutionPriority: 'route_then_dom'
       })
     );
-    expect(result.latestIntentSource).toBe('claude');
+    expect(result.latestIntentSource).toBe('gemini');
     expect(result.result).toEqual(retriedResult);
     expect(result.completedStepsHistory).toEqual([completedStep, retryStep]);
   });

@@ -1,4 +1,4 @@
-import type { DOMElementDescriptor, IntentPlan, IntentResolutionInput, IntentStep, ResolvedIntent, ResolutionPriority } from '../types';
+import type { DOMElementDescriptor, IntentPlan, IntentResolutionInput, IntentStep, ModelIntentSource, ResolvedIntent, ResolutionPriority } from '../types';
 
 export type ExocorResolverOperation =
   | 'initial_stream'
@@ -70,6 +70,8 @@ export interface ExocorResolveResponse {
 }
 
 export interface ExocorStepListResponse {
+  /** Absent on older Anthropic-only endpoints. */
+  source?: ModelIntentSource;
   steps: IntentStep[];
 }
 

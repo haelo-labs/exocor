@@ -1,4 +1,5 @@
 import { IntentResolver } from '../core/IntentResolver';
+import { resolveConfig, type ExocorResolverEndpointOptions } from './resolverConfig';
 import type {
   ExocorFailedStepRequest,
   ExocorFollowUpRequest,
@@ -13,10 +14,7 @@ import type {
 } from '../core/resolverProtocol';
 import type { IntentResolutionInput, IntentStep, ResolutionPriority } from '../types';
 
-export interface ExocorResolverEndpointOptions {
-  apiKey?: string;
-  debug?: boolean;
-}
+export type { ExocorResolverEndpointOptions } from './resolverConfig';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -76,10 +74,6 @@ function isIntentStep(value: unknown): value is IntentStep {
   return typeof value.action === 'string' && typeof value.reason === 'string';
 }
 
-function resolveApiKey(options: ExocorResolverEndpointOptions): string {
-  return options.apiKey || process.env.ANTHROPIC_API_KEY || '';
-}
-
 function encodeStreamEvent(event: ExocorResolverStreamEvent, encoder: TextEncoder): Uint8Array {
   return encoder.encode(`${JSON.stringify(event)}\n`);
 }
@@ -90,9 +84,9 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
       return jsonResponse({ ok: false, error: 'Method not allowed.' }, 405);
     }
 
-    const apiKey = resolveApiKey(options);
-    if (!apiKey) {
-      return jsonResponse({ ok: false, error: 'ANTHROPIC_API_KEY is not configured on the server.' }, 500);
+    const config = resolveConfig(options, 'server');
+    if ('error' in config) {
+      return jsonResponse({ ok: false, error: config.error }, 500);
     }
 
     let payload: unknown;
@@ -106,8 +100,10 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
       return jsonResponse({ ok: false, error: 'Invalid resolver request.' }, 400);
     }
 
+    const streamAbort = new AbortController();
     const resolver = new IntentResolver({
-      apiKey,
+      ...config,
+      signal: payload.operation === 'initial_stream' ? streamAbort.signal : request.signal,
       debug: options.debug
     });
 
@@ -121,57 +117,38 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
           const encoder = new TextEncoder();
           let resolutionPriority: ResolutionPriority | undefined;
 
+          const abort = () => streamAbort.abort();
+          let cancelled = false;
           const stream = new ReadableStream<Uint8Array>({
-            start(controller) {
-              void (async () => {
-                try {
-                  const result = await resolver.resolveWithContextStreamInternal(
-                    streamRequest.input,
-                    streamRequest.runtimeContext,
-                    {
-                      onResolutionPriority: (priority) => {
-                        resolutionPriority = priority;
-                      },
-                      onStep: (step) => {
-                        controller.enqueue(
-                          encodeStreamEvent(
-                            {
-                              type: 'step',
-                              step,
-                              ...(resolutionPriority ? { resolutionPriority } : {})
-                            },
-                            encoder
-                          )
-                        );
-                      }
-                    }
-                  );
-
-                  controller.enqueue(
-                    encodeStreamEvent(
-                      {
-                        type: 'result',
-                        result
-                      },
-                      encoder
-                    )
-                  );
-                } catch (error) {
-                  const message =
-                    options.debug && error instanceof Error ? error.message : 'Resolver request failed.';
-                  controller.enqueue(
-                    encodeStreamEvent(
-                      {
-                        type: 'error',
-                        message
-                      },
-                      encoder
-                    )
-                  );
-                } finally {
-                  controller.close();
-                }
-              })();
+            async start(controller) {
+              if (request.signal.aborted) abort();
+              else request.signal.addEventListener('abort', abort, { once: true });
+              const send = (event: ExocorResolverStreamEvent) => {
+                if (!streamAbort.signal.aborted) controller.enqueue(encodeStreamEvent(event, encoder));
+              };
+              try {
+                const result = await resolver.resolveWithContextStreamInternal(
+                  streamRequest.input,
+                  streamRequest.runtimeContext,
+                  {
+                    onResolutionPriority: (priority) => {
+                      resolutionPriority = priority;
+                    },
+                    onStep: (step) => send({ type: 'step', step, resolutionPriority })
+                  }
+                );
+                send({ type: 'result', result });
+              } catch (error) {
+                const message = options.debug && error instanceof Error ? error.message : 'Resolver request failed.';
+                send({ type: 'error', message });
+              } finally {
+                request.signal.removeEventListener('abort', abort);
+                if (!cancelled) controller.close();
+              }
+            },
+            cancel() {
+              cancelled = true;
+              abort();
             }
           });
 
@@ -227,7 +204,7 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
             retryRequest.preferredReason,
             retryRequest.rejectedPlan
           );
-          return jsonResponse({ ok: true, data: { steps } });
+          return jsonResponse({ ok: true, data: { steps, source: resolver.source } });
         }
 
         case 'failed_step': {
@@ -244,7 +221,7 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
             failedStepRequest.failedStep,
             failedStepRequest.failureReason
           );
-          return jsonResponse({ ok: true, data: { steps } });
+          return jsonResponse({ ok: true, data: { steps, source: resolver.source } });
         }
 
         case 'new_elements': {
@@ -261,7 +238,7 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
             newElementsRequest.newElements,
             newElementsRequest.completedSteps
           );
-          return jsonResponse({ ok: true, data: { steps } });
+          return jsonResponse({ ok: true, data: { steps, source: resolver.source } });
         }
 
         case 'follow_up': {
@@ -278,7 +255,7 @@ export function createExocorResolverEndpoint(options: ExocorResolverEndpointOpti
             followUpRequest.completedSteps,
             followUpRequest.instruction
           );
-          return jsonResponse({ ok: true, data: { steps } });
+          return jsonResponse({ ok: true, data: { steps, source: resolver.source } });
         }
       }
     } catch (error) {

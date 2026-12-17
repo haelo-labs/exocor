@@ -67,7 +67,7 @@ export function createStreamingStepSanitizer(command: string): (step: IntentStep
 export interface AsyncStepQueue {
   iterable: AsyncIterable<IntentStep>;
   push: (step: IntentStep) => void;
-  close: () => void;
+  close: (discardPending?: boolean) => void;
 }
 
 export function createAsyncStepQueue(): AsyncStepQueue {
@@ -115,7 +115,8 @@ export function createAsyncStepQueue(): AsyncStepQueue {
       }
       values.push(step);
     },
-    close: (): void => {
+    close: (discardPending = false): void => {
+      if (discardPending) values.length = 0;
       if (closed) {
         return;
       }

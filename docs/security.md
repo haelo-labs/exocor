@@ -1,23 +1,25 @@
 # Security Model
 
 ## Browser Keys Are Not Supported
-Exocor does not accept an Anthropic API key in the browser.
+Exocor keeps provider credentials and model selection on the server. Browser requests cannot override the configured provider, key or model.
 
 That means:
 - no `apiKey` prop
-- no frontend `VITE_ANTHROPIC_API_KEY`
+- no provider key with a public prefix such as `VITE_` or `NEXT_PUBLIC_`
 - no `window` global key injection
 - no localStorage-based key flow
 
 ## Local Development
 For localhost testing, Exocor provides `npx exocor dev`.
 
-- The relay reads `ANTHROPIC_API_KEY` from the host app environment.
+- The relay reads the selected provider’s `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` from the host app environment.
 - The browser talks to the relay.
 - The real model key stays out of the frontend bundle.
 
 ## Production
 In production, the host app should expose a secure backend route, typically `/api/exocor/resolve`, using `createExocorResolverEndpoint`.
+
+The selected provider receives command text and the shaped application context. Exocor keeps retry and follow-up requests with that provider. A missing key or unknown provider fails the configuration check even when another provider’s key is available.
 
 ## Context Budgeting
 - Exocor now keeps resolver requests compact by default. Route, tool, runtime, app-map, and live DOM context are compacted internally before each model call.
