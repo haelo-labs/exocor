@@ -10,7 +10,8 @@ import type {
   ExocorResolveRequest,
   ExocorResolverEnvelope,
   ExocorResolverJsonResponse,
-  ExocorResolverRequest
+  ExocorResolverRequest,
+  ExocorStepListResponse
 } from './resolverProtocol';
 import { isExocorResolverStreamEvent } from './resolverProtocol';
 
@@ -231,19 +232,15 @@ export class RemoteIntentResolver {
     failedStep: IntentStep,
     failureReason: string,
     signal?: AbortSignal
-  ): Promise<IntentStep[]> {
-    const payload = await this.postJson<{ steps: IntentStep[] }>({
+  ): Promise<ExocorStepListResponse> {
+    const payload = await this.postJson<ExocorStepListResponse>({
       operation: 'failed_step',
       input,
       failedStep,
       failureReason
     } satisfies ExocorFailedStepRequest, signal);
 
-    if (!payload?.ok) {
-      return [];
-    }
-
-    return payload.data.steps || [];
+    return payload?.ok && Array.isArray(payload.data?.steps) ? payload.data : { steps: [] };
   }
 
   async resolveForNewElements(
@@ -251,19 +248,15 @@ export class RemoteIntentResolver {
     newElements: IntentResolutionInput['map']['elements'],
     completedSteps: IntentStep[],
     signal?: AbortSignal
-  ): Promise<IntentStep[]> {
-    const payload = await this.postJson<{ steps: IntentStep[] }>({
+  ): Promise<ExocorStepListResponse> {
+    const payload = await this.postJson<ExocorStepListResponse>({
       operation: 'new_elements',
       input,
       newElements,
       completedSteps
     } satisfies ExocorNewElementsRequest, signal);
 
-    if (!payload?.ok) {
-      return [];
-    }
-
-    return payload.data.steps || [];
+    return payload?.ok && Array.isArray(payload.data?.steps) ? payload.data : { steps: [] };
   }
 
   async resolveFollowUp(

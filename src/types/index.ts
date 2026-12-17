@@ -11,7 +11,8 @@ export type IntentActionType = 'click' | 'navigate' | 'fill' | 'submit' | 'scrol
 export type IntentStepAction = IntentActionType | 'wait';
 
 /** Source that produced an intent. */
-export type IntentSource = 'claude' | 'deterministic' | 'manual';
+export type ModelIntentSource = 'claude' | 'openai' | 'gemini';
+export type IntentSource = ModelIntentSource | 'deterministic' | 'manual';
 
 /** Input channel that submitted a command into the resolver pipeline. */
 export type CommandInputMethod = 'voice' | 'text' | 'gesture';
@@ -106,7 +107,7 @@ export interface DOMElementDescriptor {
   };
 }
 
-/** Minimal semantic element entry sent to Claude. */
+/** Minimal semantic element entry sent to the resolver. */
 export interface CompressedElementDescriptor {
   id: string;
   componentName: string;
@@ -185,7 +186,7 @@ export interface AppMap {
   routes: RouteMap[];
 }
 
-/** Concise app-map route summary included in Claude context. */
+/** Concise app-map route summary included in the resolver context. */
 export interface AppMapRouteSummary {
   path: string;
   title: string;
@@ -200,7 +201,7 @@ export interface AppMapRouteSummary {
   filters: string[];
 }
 
-/** Token-capped app-map summary sent to Claude. */
+/** Token-capped app-map summary sent to the resolver. */
 export interface AppMapSummary {
   version: string;
   routeCount: number;
@@ -333,7 +334,7 @@ export interface IntentStep {
   ms?: number;
 }
 
-/** Multi-step plan produced by deterministic or Claude resolution. */
+/** Multi-step plan produced by deterministic or model resolution. */
 export interface IntentPlan {
   source: IntentSource;
   rawCommand: string;

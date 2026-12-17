@@ -186,9 +186,26 @@ At runtime Exocor:
 
 When `debug` is enabled, Exocor logs a lightweight resolver context report with estimated token usage, included sections, and anything dropped or redacted. Raw resolver context is not logged by default.
 
+## Choose a Resolver
+
+Configure one provider on your server or in your host app’s local `.env.local`. Exocor uses the same provider for planning, clarification, tool arguments, retries and follow-ups.
+
+| `EXOCOR_PROVIDER` | Server key | Default model |
+| --- | --- | --- |
+| `anthropic` (default) | `ANTHROPIC_API_KEY` | [`claude-haiku-5-5`](https://platform.claude.com/docs/en/models/haiku-5-5/overview) |
+| `openai` | `OPENAI_API_KEY` | [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) |
+| `gemini` | `GEMINI_API_KEY` | [`gemini-3.5-flash-lite`](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) |
+
+These defaults favor quick responses for short command plans. Set `EXOCOR_MODEL` to a compatible model ID to override the default. Exocor never switches providers automatically.
+
 ## Local Development
 
-For localhost testing, run the relay from your app root:
+For localhost testing, set the provider and key in `.env.local`, then run the relay from your app root.
+
+```dotenv
+EXOCOR_PROVIDER=openai
+OPENAI_API_KEY=your-openai-key
+```
 
 ```bash
 npx exocor dev
@@ -198,7 +215,7 @@ The relay listens on `127.0.0.1:8787`. When Exocor detects that relay on localho
 
 ## Production Setup
 
-Keep `ANTHROPIC_API_KEY` on the server and mount a same-origin resolver route such as `/api/exocor/resolve`:
+Keep your provider key on the server and mount a same-origin resolver route such as `/api/exocor/resolve`. The [production setup guide](./docs/production.md) covers per-endpoint configuration.
 
 ```ts
 import { createExocorResolverEndpoint } from 'exocor/server';
@@ -228,6 +245,7 @@ Server exports:
 
 - `createExocorResolverEndpoint`
 - `createExocorDevRelayHandler`
+- `DEFAULT_RESOLVER_MODELS` and the `ExocorResolverProvider` type
 
 ## Docs
 

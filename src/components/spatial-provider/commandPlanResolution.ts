@@ -5,7 +5,6 @@ import type {
   AppMap,
   CommandInputMethod,
   DOMCapabilityMap,
-  IntentAction,
   IntentPlan,
   IntentResolutionInput,
   IntentStep,
@@ -77,7 +76,6 @@ interface PlannedCommandResult {
   status: 'planned';
   plan: IntentPlan;
   resolutionPriority: ResolutionPriority;
-  latestIntentSource: IntentAction['source'];
   initialExecutionResult: SequenceExecutionResult | null;
   usedAuthoritativePreferredTool: boolean;
 }
@@ -85,7 +83,6 @@ interface PlannedCommandResult {
 interface PendingCommandResult {
   status: 'not_resolved';
   resolutionPriority: ResolutionPriority;
-  latestIntentSource: IntentAction['source'];
   usedAuthoritativePreferredTool: boolean;
 }
 
@@ -96,13 +93,13 @@ interface ClarificationRequestedResult {
 export type CommandPlanResolutionResult =
   | PlannedCommandResult
   | PendingCommandResult
+  | { status: 'stream_interrupted' }
   | ClarificationRequestedResult;
 
 interface PreferredToolResolutionResult {
   status: 'clarification_requested' | 'resolved' | 'fallback';
   plan?: IntentPlan;
   resolutionPriority?: ResolutionPriority;
-  latestIntentSource?: IntentAction['source'];
   usedAuthoritativePreferredTool?: boolean;
 }
 
@@ -131,7 +128,6 @@ export async function resolveCommandPlan({
 }: CommandPlanResolutionOptions): Promise<CommandPlanResolutionResult> {
   let resolvedPlan = deterministicResolution?.plan ?? null;
   let resolutionPriority = deterministicResolution?.resolutionPriority ?? 'dom_only';
-  let latestIntentSource: IntentAction['source'] = deterministicResolution ? 'deterministic' : 'claude';
   let initialExecutionResult: SequenceExecutionResult | null = null;
   let usedAuthoritativePreferredTool = false;
 
@@ -171,7 +167,6 @@ export async function resolveCommandPlan({
     if (preferredToolResult.status === 'resolved') {
       resolvedPlan = preferredToolResult.plan ?? null;
       resolutionPriority = preferredToolResult.resolutionPriority ?? resolutionPriority;
-      latestIntentSource = preferredToolResult.latestIntentSource ?? latestIntentSource;
       usedAuthoritativePreferredTool = Boolean(preferredToolResult.usedAuthoritativePreferredTool);
     }
   }
@@ -196,7 +191,7 @@ export async function resolveCommandPlan({
       requestClarification
     });
 
-    if (remotePlanResult.status === 'clarification_requested') {
+    if (remotePlanResult.status === 'clarification_requested' || remotePlanResult.status === 'stream_interrupted') {
       return remotePlanResult;
     }
 
@@ -211,7 +206,6 @@ export async function resolveCommandPlan({
     return {
       status: 'not_resolved',
       resolutionPriority,
-      latestIntentSource,
       usedAuthoritativePreferredTool
     };
   }
@@ -220,7 +214,6 @@ export async function resolveCommandPlan({
     status: 'planned',
     plan: resolvedPlan,
     resolutionPriority,
-    latestIntentSource,
     initialExecutionResult,
     usedAuthoritativePreferredTool
   };
@@ -260,7 +253,6 @@ async function resolvePreferredToolPlan({
       status: 'resolved',
       plan,
       resolutionPriority: 'app_map_only',
-      latestIntentSource: 'deterministic',
       usedAuthoritativePreferredTool: true
     };
   }
@@ -309,7 +301,6 @@ async function resolvePreferredToolPlan({
         status: 'resolved',
         plan,
         resolutionPriority: 'app_map_only',
-        latestIntentSource: 'deterministic',
         usedAuthoritativePreferredTool: true
       };
     }
@@ -440,18 +431,18 @@ async function resolveRemoteCommandPlan({
       signal
     );
   } finally {
-    streamQueueRef.current?.close();
+    streamQueueRef.current?.close(resolvedIntent?.type !== 'dom_steps');
+  }
+
+  // Once a step has started, replaying the command through the DOM fallback
+  // could repeat a write. Wait for in-flight work and end this attempt.
+  if (streamExecutionRef.current && resolvedIntent?.type !== 'dom_steps') {
+    await Promise.allSettled([streamExecutionRef.current]);
+    signal.throwIfAborted();
+    return { status: 'stream_interrupted' };
   }
 
   if (resolvedIntent?.type === 'text_response') {
-    if (streamExecutionRef.current) {
-      try {
-        await streamExecutionRef.current;
-      } catch {
-        // Ignore stream-execution teardown errors in text-response mode.
-      }
-    }
-
     requestClarification(resolvedIntent.text, 'Returned text response');
     return {
       status: 'clarification_requested'
@@ -462,7 +453,6 @@ async function resolveRemoteCommandPlan({
     return {
       status: 'not_resolved',
       resolutionPriority,
-      latestIntentSource: 'claude',
       usedAuthoritativePreferredTool: false
     };
   }
@@ -485,7 +475,6 @@ async function resolveRemoteCommandPlan({
       steps: resolvedSteps
     },
     resolutionPriority,
-    latestIntentSource: 'claude',
     initialExecutionResult:
       useStreamExecution && streamExecutionRef.current && streamedSteps.length > 0
         ? await streamExecutionRef.current

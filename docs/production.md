@@ -1,6 +1,27 @@
 # Production Setup
 
-Production apps should keep `ANTHROPIC_API_KEY` on the server and expose a resolver route that the browser can call safely.
+Keep the [selected provider’s API key](../README.md#choose-a-resolver) on the server and expose a resolver route that the browser can call safely.
+
+## Provider and Model
+
+Set `EXOCOR_PROVIDER` to `anthropic`, `openai` or `gemini` and configure the corresponding API key. Existing installations with only `ANTHROPIC_API_KEY` continue using Claude and pick up the newer Haiku default. Set `EXOCOR_MODEL` to pin a specific model version your account supports.
+
+Both server helpers also accept `provider`, `model`, `apiKey` and `debug` options. For example, this endpoint uses the server’s `OPENAI_API_KEY` and pins the model in code.
+
+```ts
+import { createExocorResolverEndpoint } from 'exocor/server';
+
+export const POST = createExocorResolverEndpoint({
+  provider: 'openai',
+  model: 'gpt-6-luna'
+});
+```
+
+Explicit options take precedence. Always pair an explicit `apiKey` with its `provider`. For compatibility, `{ apiKey }` alone continues to select Anthropic even if the environment names a different provider. A model override configured in the environment for a different provider is ignored.
+
+Choose a model supporting text input, text output and streaming on the selected API. The adapters use [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming), [OpenAI Responses](https://developers.openai.com/api/docs/guides/streaming-responses) and [Gemini Interactions](https://aistudio.google.com/docs/streaming). OpenAI and Gemini requests set `store: false`. Evaluate your own commands, especially multi-step writes, before changing a production model.
+
+Model-generated plans report `source` as `claude`, `openai` or `gemini`. Existing deterministic and manual sources are unchanged.
 
 ## Default Route
 Mount a same-origin route such as `/api/exocor/resolve`:

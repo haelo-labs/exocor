@@ -1,4 +1,5 @@
 import { createExocorResolverEndpoint, type ExocorResolverEndpointOptions } from './createExocorResolverEndpoint';
+import { resolveConfig } from './resolverConfig';
 
 export interface ExocorDevRelayHandlerOptions extends ExocorResolverEndpointOptions {
   allowedOrigins?: string[];
@@ -62,10 +63,6 @@ function withCors(response: Response, request: Request, allowedOrigins: string[]
   });
 }
 
-function resolveApiKey(options: ExocorResolverEndpointOptions): string {
-  return options.apiKey || process.env.ANTHROPIC_API_KEY || '';
-}
-
 export function createExocorDevRelayHandler(options: ExocorDevRelayHandlerOptions = {}) {
   const resolverHandler = createExocorResolverEndpoint(options);
   const allowedOrigins = options.allowedOrigins || [];
@@ -78,21 +75,10 @@ export function createExocorDevRelayHandler(options: ExocorDevRelayHandlerOption
     }
 
     if (request.method === 'GET' && pathname === HEALTH_PATH) {
-      const apiKey = resolveApiKey(options);
-      const response = apiKey
-        ? jsonResponse({
-            ok: true,
-            data: {
-              status: 'ready'
-            }
-          })
-        : jsonResponse(
-            {
-              ok: false,
-              error: 'ANTHROPIC_API_KEY is not configured on the local Exocor relay.'
-            },
-            503
-          );
+      const config = resolveConfig(options, 'local Exocor relay');
+      const response = 'error' in config
+        ? jsonResponse({ ok: false, error: config.error }, 503)
+        : jsonResponse({ ok: true, data: { status: 'ready', provider: config.provider } });
 
       return withCors(response, request, allowedOrigins);
     }

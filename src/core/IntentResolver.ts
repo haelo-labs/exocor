@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { createResolverModel, type ResolverModel, type ResolverModelOptions } from './resolverModel';
 import { buildCompressedCapabilityMap } from './CapabilityMap';
 import { summarizeAppMapForResolver } from './DOMScanner';
 import {
@@ -51,11 +51,10 @@ const ROUTE_ANCHOR_STOP_WORDS = new Set([
   'add',
   'save'
 ]);
-// Shared resolver configuration for Claude-backed planning.
-type ResolverOptions = {
-  apiKey?: string;
-  debug?: boolean;
-};
+// Allow room for the visible answer and providers that count thinking tokens.
+const PLAN_TOKENS = 2048;
+const DECISION_TOKENS = 1024;
+
 interface StreamResolveCallbacks {
   onResolutionPriority?: (priority: ResolutionPriority) => void;
   onStep?: (step: IntentStep) => void;
@@ -452,19 +451,18 @@ interface ResolutionPriorityDecision {
   routeAnchor?: string;
 }
 
-/** Server-side Anthropic resolver used behind the Exocor backend route. */
+/** Plans commands consistently across server-side model providers. */
 export class IntentResolver {
   private readonly debug: boolean;
-  private client: Anthropic | null = null;
+  private readonly client: ResolverModel | null;
 
-  constructor(options: ResolverOptions = {}) {
+  constructor(options: ResolverModelOptions & { debug?: boolean } = {}) {
     this.debug = Boolean(options.debug);
+    this.client = createResolverModel(options);
+  }
 
-    if (options.apiKey) {
-      this.client = new Anthropic({
-        apiKey: options.apiKey
-      });
-    }
+  get source() {
+    return this.client?.source;
   }
 
   private log(...args: unknown[]): void {
@@ -727,19 +725,11 @@ export class IntentResolver {
     });
 
     try {
-      const response = await this.client.messages.create({
-        model: 'claude-haiku-4-5-20251001',
-        temperature: 0,
-        max_tokens: 140,
+      const text = await this.client.complete({
         system: buildTypedClarificationSystemPrompt(),
-        messages: [{ role: 'user', content: userPrompt }]
+        user: userPrompt,
+        maxTokens: DECISION_TOKENS
       });
-
-      const text = response.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('\n');
-
       const decision = parseClarificationDecision(text);
       if (!decision?.needsClarification) {
         return null;
@@ -763,14 +753,14 @@ export class IntentResolver {
     const appMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute);
     this.log('[Exocor] Capability map (full):', JSON.stringify(input.map, null, 2));
     this.log('[Exocor] Capability map:', JSON.stringify(compressed, null, 2));
-    const steps = await this.resolveWithClaude(command, compressed, runtimeState, appMapSummary, input.toolCapabilityMap, null);
+    const steps = await this.resolveWithModel(command, compressed, runtimeState, appMapSummary, input.toolCapabilityMap, null);
 
     if (!steps.length) {
       return null;
     }
 
     return {
-      source: 'claude',
+      source: this.client.source,
       rawCommand: command,
       confidence: 0.85,
       steps
@@ -792,7 +782,7 @@ export class IntentResolver {
     const appMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute);
     this.log('[Exocor] Capability map (full):', JSON.stringify(input.map, null, 2));
     this.log('[Exocor] Capability map:', JSON.stringify(compressed, null, 2));
-    return this.resolveWithClaude(command, compressed, runtimeState, appMapSummary, input.toolCapabilityMap, {
+    return this.resolveWithModel(command, compressed, runtimeState, appMapSummary, input.toolCapabilityMap, {
       failedStep,
       failureReason
     });
@@ -813,17 +803,17 @@ export class IntentResolver {
     const appMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute);
     this.log('[Exocor] Capability map (full):', JSON.stringify(input.map, null, 2));
     this.log('[Exocor] Capability map:', JSON.stringify(compressed, null, 2));
-    const contextForClaude = this.createPromptContext(
+    const context = this.createPromptContext(
       compressed,
       appMapSummary,
       runtimeState,
       input.toolCapabilityMap
     );
 
-    return this.callClaude(
+    return this.generateSteps(
       buildNewElementsUserPrompt({
         command,
-        context: contextForClaude,
+        context,
         completedSteps,
         newElements
       })
@@ -846,17 +836,17 @@ export class IntentResolver {
     this.log('[Exocor] Capability map (full):', JSON.stringify(input.map, null, 2));
     this.log('[Exocor] Capability map:', JSON.stringify(compressed, null, 2));
 
-    const contextForClaude = this.createPromptContext(
+    const context = this.createPromptContext(
       compressed,
       appMapSummary,
       runtimeState,
       input.toolCapabilityMap
     );
 
-    return this.callClaude(
+    return this.generateSteps(
       buildFollowUpUserPrompt({
         command,
-        context: contextForClaude,
+        context,
         completedSteps,
         instruction
       })
@@ -880,7 +870,7 @@ export class IntentResolver {
     const compressed = buildCompressedCapabilityMap(input.map, input.gazeTarget);
     const runtimeState = this.createRuntimeStateSnapshot(input.map, compressed);
     const initialAppMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute, 800);
-    const liveDomContextForClaude = this.createPromptContext(
+    const liveDomContext = this.createPromptContext(
       compressed,
       initialAppMapSummary,
       runtimeState,
@@ -896,9 +886,9 @@ export class IntentResolver {
       priorityDecision.routeAnchor
     );
 
-    const contextForClaude =
+    const context =
       priorityDecision.priority === 'dom_only'
-        ? liveDomContextForClaude
+        ? liveDomContext
         : this.createAppMapFirstPromptContext(
             compressed,
             appMapSummary,
@@ -913,10 +903,10 @@ export class IntentResolver {
       contextInputMethod === 'typed' &&
       !isNavigationCommand(command) &&
       !this.hasTypedAnchor(runtimeContext) &&
-      !this.hasAppMapContext(contextForClaude) &&
-      !this.hasToolCapabilityContext(contextForClaude)
+      !this.hasAppMapContext(context) &&
+      !this.hasToolCapabilityContext(context)
     ) {
-      const clarificationQuestion = await this.maybeAskForTypedClarification(command, runtimeContext, contextForClaude);
+      const clarificationQuestion = await this.maybeAskForTypedClarification(command, runtimeContext, context);
       if (clarificationQuestion) {
         return { type: 'text_response', text: clarificationQuestion };
       }
@@ -925,41 +915,17 @@ export class IntentResolver {
     const userPrompt = buildPlannerUserPrompt({
       command,
       priority: priorityDecision.priority as PlannerPromptPriority,
-      context: contextForClaude
+      context
     });
 
     try {
-      const stream = await this.client.messages.create({
-        model: 'claude-haiku-4-5-20251001',
-        temperature: 0,
-        max_tokens: 800,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
-        stream: true
-      });
-
+      const stream = this.client.stream({ system: systemPrompt, user: userPrompt, maxTokens: PLAN_TOKENS });
       let fullText = '';
-      const parser = createIncrementalStepParser((step) => {
-        callbacks.onStep?.(step);
-      });
+      const parser = createIncrementalStepParser((step) => callbacks.onStep?.(step));
 
-      for await (const event of stream as AsyncIterable<Anthropic.RawMessageStreamEvent>) {
-        if (event.type === 'message_delta') {
-          continue;
-        }
-
-        if (event.type === 'content_block_start') {
-          continue;
-        }
-
-        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-          const deltaText = event.delta.text || '';
-          if (!deltaText) {
-            continue;
-          }
-          fullText += deltaText;
-          parser.pushText(deltaText);
-        }
+      for await (const delta of stream) {
+        fullText += delta;
+        parser.pushText(delta);
       }
 
       const steps = parser.reconcileFromText(fullText);
@@ -967,7 +933,7 @@ export class IntentResolver {
         this.log('[Exocor] DOM steps from streamed context resolve:', JSON.stringify(steps, null, 2));
         return {
           type: 'dom_steps',
-          plan: { source: 'claude', rawCommand: command, confidence: 0.85, steps },
+          plan: { source: this.client.source, rawCommand: command, confidence: 0.85, steps },
           resolutionPriority: priorityDecision.priority
         };
       }
@@ -984,7 +950,7 @@ export class IntentResolver {
     }
   }
 
-  private async resolveWithClaude(
+  private async resolveWithModel(
     command: string,
     compressedMap: CompressedCapabilityMap,
     runtimeState: ResolverRuntimeStateSnapshot,
@@ -993,21 +959,21 @@ export class IntentResolver {
     failureContext: { failedStep: IntentStep; failureReason: string } | null
   ): Promise<IntentStep[]> {
     if (!this.client) {
-      this.warn('[Exocor] Anthropic API key missing; resolver unavailable.');
+      this.warn('[Exocor] Model API key missing; resolver unavailable.');
       return [];
     }
 
-    const contextForClaude = this.createPromptContext(
+    const context = this.createPromptContext(
       compressedMap,
       appMap,
       runtimeState,
       toolCapabilityMap
     );
 
-    return this.callClaude(
+    return this.generateSteps(
       buildResolveUserPrompt({
         command,
-        context: contextForClaude,
+        context,
         failureContext
       })
     );
@@ -1027,7 +993,7 @@ export class IntentResolver {
     const compressed = buildCompressedCapabilityMap(input.map, input.gazeTarget);
     const runtimeState = this.createRuntimeStateSnapshot(input.map, compressed);
     const appMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute);
-    const contextForClaude = this.createPromptContext(
+    const context = this.createPromptContext(
       compressed,
       appMapSummary,
       runtimeState,
@@ -1035,10 +1001,10 @@ export class IntentResolver {
     );
     const preferredTool = input.toolCapabilityMap?.tools.find((tool) => tool.id === preferredToolId) || null;
 
-    return this.callClaude(
+    return this.generateSteps(
       buildPreferredToolRetryUserPrompt({
         command,
-        context: contextForClaude,
+        context,
         preferredToolId,
         preferredReason: preferredReason || preferredTool?.preferredReason || 'strong semantic match',
         rejectedPlan
@@ -1063,7 +1029,7 @@ export class IntentResolver {
     const compressed = buildCompressedCapabilityMap(input.map, input.gazeTarget);
     const runtimeState = this.createRuntimeStateSnapshot(input.map, compressed);
     const appMapSummary = this.summarizeAppMapForPrompt(input.appMap, compressed.currentRoute);
-    const contextForClaude = this.createPromptContext(
+    const context = this.createPromptContext(
       compressed,
       appMapSummary,
       runtimeState,
@@ -1079,26 +1045,16 @@ export class IntentResolver {
     }
 
     try {
-      const response = await this.client.messages.create({
-        model: 'claude-haiku-4-5-20251001',
-        temperature: 0,
-        max_tokens: 240,
+      const text = await this.client.complete({
         system: buildPreferredToolIntentSystemPrompt(),
-        messages: [{
-          role: 'user',
-          content: buildPreferredToolIntentUserPrompt({
-            command,
-            context: contextForClaude,
-            preferredReason: preferredReason || preferredTool.preferredReason || 'strong semantic match',
-            selectedTool: preferredTool
-          })
-        }]
+        user: buildPreferredToolIntentUserPrompt({
+          command,
+          context,
+          preferredReason: preferredReason || preferredTool.preferredReason || 'strong semantic match',
+          selectedTool: preferredTool
+        }),
+        maxTokens: DECISION_TOKENS
       });
-
-      const text = response.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('\n');
 
       return (
         parsePreferredToolIntentResult(text) || {
@@ -1116,29 +1072,18 @@ export class IntentResolver {
     }
   }
 
-  private async callClaude(userPrompt: string, systemPrompt = buildPlannerSystemPrompt()): Promise<IntentStep[]> {
+  private async generateSteps(userPrompt: string, systemPrompt = buildPlannerSystemPrompt()): Promise<IntentStep[]> {
     if (!this.client) {
       return [];
     }
 
     try {
-      const response = await this.client.messages.create({
-        model: 'claude-haiku-4-5-20251001',
-        temperature: 0,
-        max_tokens: 800,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }]
-      });
-
-      const text = response.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('\n');
+      const text = await this.client.complete({ system: systemPrompt, user: userPrompt, maxTokens: PLAN_TOKENS });
       const steps = parseSteps(text);
-      this.log('[Exocor] Anthropic plan:', JSON.stringify(steps, null, 2));
+      this.log('[Exocor] Model plan:', JSON.stringify(steps, null, 2));
       return steps;
     } catch (error) {
-      this.warn('[Exocor] Anthropic resolver call failed.', error);
+      this.warn('[Exocor] Model resolver call failed.', error);
       return [];
     }
   }

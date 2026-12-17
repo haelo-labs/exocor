@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CommandHistoryItem } from '../components/ChatPanel';
 import { executeSpatialCommand } from '../components/spatial-provider/executeSpatialCommand';
 import { EMPTY_GAZE_STATE, EMPTY_GESTURE_STATE, emptyMap } from '../components/spatial-provider/shared';
-import type { AppMap, DOMCapabilityMap, IntentAction, ResolutionStatus } from '../types';
+import type { AppMap, DOMCapabilityMap, IntentAction, IntentStep, ResolutionStatus } from '../types';
 
 function createStateRecorder<T>(initialValue: T) {
   let current = initialValue;
@@ -17,7 +17,10 @@ function createStateRecorder<T>(initialValue: T) {
 }
 
 describe('executeSpatialCommand', () => {
-  it('fails closed when remote resolution is disabled and no local path matches', async () => {
+  it.each([
+    { scenario: 'remote resolution is disabled and no local path matches', interrupted: false },
+    { scenario: 'streamed execution starts and the provider disconnects', interrupted: true }
+  ])('fails closed when $scenario', async ({ interrupted }) => {
     const domMap: DOMCapabilityMap = {
       ...emptyMap,
       currentRoute: '/tickets',
@@ -32,6 +35,16 @@ describe('executeSpatialCommand', () => {
     const domMapState = createStateRecorder(domMap);
     const updateCommandHistoryEntry = vi.fn();
     const appendCommandHistoryTrace = vi.fn();
+    const resolve = vi.fn();
+    const write = vi.fn();
+    const resolveWithContextStreamInternal = vi.fn(async (_input, _context, { onStep }) => {
+      onStep({ action: 'click', target: 'submit', reason: 'Submit' });
+      return null;
+    });
+    const executeStreamedSequence = vi.fn(async (steps: AsyncIterable<IntentStep>) => {
+      for await (const step of steps) write(step);
+      return { executed: true, completedSteps: 1 };
+    });
 
     const result = await executeSpatialCommand({
       command: 'assign ticket to alex',
@@ -47,14 +60,14 @@ describe('executeSpatialCommand', () => {
           refresh: () => domMap
         } as any
       },
-      resolverRef: { current: null },
+      resolverRef: { current: interrupted ? { resolve, resolveWithContextStreamInternal } as any : null },
       deterministicResolverRef: {
         current: {
           resolve: () => null
         } as any
       },
       executorRef: {
-        current: {} as any
+        current: { executeStreamedSequence } as any
       },
       activeCommandAbortRef: { current: null },
       activeCommandHistoryIdRef: { current: null },
@@ -69,7 +82,7 @@ describe('executeSpatialCommand', () => {
       },
       resolvedTrustPolicy: {
         features: {
-          remoteResolver: false,
+          remoteResolver: interrupted,
           appMapDiscovery: false,
           liveDomScanning: false,
           reactHints: true,
@@ -130,6 +143,14 @@ describe('executeSpatialCommand', () => {
 
     expect(result).toBe(false);
     expect(isResolvingState.value).toBe(false);
+    if (interrupted) {
+      expect(resolutionStatusState.value).toBe('failed');
+      expect(progressMessageState.value).toContain('Planning was interrupted');
+      expect(resolveWithContextStreamInternal).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(resolve).not.toHaveBeenCalled();
+      return;
+    }
     expect(resolutionStatusState.value).toBe('unresolved');
     expect(progressMessageState.value).toBe('Remote resolver is disabled and no local plan matched');
     expect(lastIntentState.value).toBeNull();

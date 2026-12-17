@@ -148,17 +148,17 @@ export async function recoverCommandExecution({
       'failed_step'
     );
 
-    const retrySteps = await resolver.resolveForFailedStep(
+    const retry = await resolver.resolveForFailedStep(
       retryResolutionPayload.input,
       nextResult.failedStep,
       nextResult.failedStepReason || nextResult.reason || 'Execution failed',
       signal
     );
 
-    const sanitizedRetrySteps = sanitizePlanStepsForUnrequestedPostSubmitNavigation(retrySteps, baseCommand);
+    const sanitizedRetrySteps = sanitizePlanStepsForUnrequestedPostSubmitNavigation(retry.steps, baseCommand);
 
     if (sanitizedRetrySteps.length) {
-      nextLatestIntentSource = 'claude';
+      nextLatestIntentSource = retry.source ?? 'claude';
       nextResult = await executeSequence(sanitizedRetrySteps, retryMap, {
         appMap: nextAvailableAppMap,
         resolutionPriority
@@ -193,7 +193,7 @@ export async function recoverCommandExecution({
       trustPolicy: resolvedTrustPolicy
     });
 
-    const followUpSteps = await resolver.resolveForNewElements(
+    const followUp = await resolver.resolveForNewElements(
       followUpResolutionPayload.input,
       shapedNewElements,
       nextCompletedStepsHistory,
@@ -201,12 +201,12 @@ export async function recoverCommandExecution({
     );
 
     const sanitizedFollowUpSteps = sanitizePlanStepsForUnrequestedPostSubmitNavigation(
-      followUpSteps,
+      followUp.steps,
       baseCommand
     );
 
     if (sanitizedFollowUpSteps.length) {
-      nextLatestIntentSource = 'claude';
+      nextLatestIntentSource = followUp.source ?? 'claude';
       nextResult = await executeSequence(sanitizedFollowUpSteps, followUpMap, {
         appMap: nextAvailableAppMap,
         resolutionPriority

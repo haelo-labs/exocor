@@ -1,21 +1,22 @@
 # Local Development
 
-Exocor ships with a local relay so you can test without exposing your Anthropic key to the browser.
+Exocor ships with a local relay that keeps your provider key in the server process.
 
 ## Setup
-1. Put `ANTHROPIC_API_KEY` in the host app root:
+1. Pick a [resolver provider](../README.md#choose-a-resolver) and add its configuration to `.env.local` in the host app root. For example, to use Gemini, set these values.
 
 ```bash
-ANTHROPIC_API_KEY=...
+EXOCOR_PROVIDER=gemini
+GEMINI_API_KEY=...
 ```
 
-2. In one terminal, run:
+2. Start the relay in one terminal.
 
 ```bash
 npx exocor dev
 ```
 
-3. In another terminal, run your host app normally:
+3. Run your host app in another terminal.
 
 ```bash
 npm run dev
@@ -24,7 +25,8 @@ npm run dev
 ## How It Works
 - Exocor probes `http://127.0.0.1:8787/health` when the host app is running on `localhost` or `127.0.0.1`.
 - If the relay is healthy, Exocor sends resolver requests to `http://127.0.0.1:8787/api/exocor/resolve`.
-- The Anthropic key stays inside the local relay process, not in the browser.
+- The relay uses the process environment first, then `.env.local`, then `.env`. Restart the relay after changing the provider, API key or optional `EXOCOR_MODEL`.
+- At startup the relay prints the selected provider and model. The health check verifies that a provider and key are configured. It makes no billable request and cannot verify account access to a model.
 - `npx exocor dev` serves the built server output from the installed package, not live TypeScript source.
 
 ## Important Notes

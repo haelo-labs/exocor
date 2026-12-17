@@ -14,6 +14,10 @@ function printHelp() {
 
 Usage:
   exocor dev
+
+Set EXOCOR_PROVIDER to anthropic (default), openai or gemini and configure
+the corresponding ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.
+Set EXOCOR_MODEL to override the selected provider's default model.
 `);
 }
 
@@ -94,6 +98,8 @@ async function startDevRelay() {
   const handler = createExocorDevRelayHandler({
     debug: process.env.EXOCOR_DEBUG === 'true' || process.env.VITE_EXOCOR_DEBUG === 'true'
   });
+  const healthResponse = await handler(new Request(`http://${DEV_HOST}:${DEV_PORT}/health`));
+  const health = await healthResponse.json();
 
   const server = createServer(async (req, res) => {
     try {
@@ -105,8 +111,13 @@ async function startDevRelay() {
       const body = Buffer.concat(bodyChunks);
       const method = req.method || 'GET';
 
+      const abortController = new AbortController();
+      res.once('close', () => {
+        if (!res.writableEnded) abortController.abort();
+      });
       const request = new Request(url.toString(), {
         method,
+        signal: abortController.signal,
         headers: toHeaders(req.headers),
         body: method === 'GET' || method === 'HEAD' || body.length === 0 ? undefined : body
       });
@@ -146,8 +157,12 @@ async function startDevRelay() {
     console.log(`[Exocor] Local relay listening on http://${DEV_HOST}:${DEV_PORT}`);
     console.log(`[Exocor] Browser health probe: http://${DEV_HOST}:${DEV_PORT}/health`);
 
-    if (!process.env.ANTHROPIC_API_KEY) {
-      console.warn('[Exocor] ANTHROPIC_API_KEY is missing. The relay will return safe errors until you configure it.');
+    if (health.ok) {
+      const provider = health.data.provider;
+      const model = process.env.EXOCOR_MODEL?.trim() || serverModule.DEFAULT_RESOLVER_MODELS[provider];
+      console.log(`[Exocor] Resolver provider: ${provider} (${model})`);
+    } else {
+      console.warn(`[Exocor] ${health.error}`);
     }
   });
 }
