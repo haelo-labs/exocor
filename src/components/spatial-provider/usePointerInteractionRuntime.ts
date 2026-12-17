@@ -39,6 +39,13 @@ export function usePointerInteractionRuntime({
   const [gaze, setGaze] = useState<GazeState>(EMPTY_GAZE_STATE);
   const [gesture, setGesture] = useState<GestureState>(EMPTY_GESTURE_STATE);
   const gazeRef = useRef(gaze);
+  const scannerPolicyRef = useRef(domScannerPolicy);
+
+  // The tracking loop keeps the original callback. Update its scan policy
+  // without tearing down the camera or cancelling an in-progress drag.
+  useEffect(() => {
+    scannerPolicyRef.current = domScannerPolicy;
+  }, [domScannerPolicy]);
 
   useEffect(() => {
     gazeRef.current = gaze;
@@ -63,7 +70,7 @@ export function usePointerInteractionRuntime({
     let targetId = directMatch?.id || selectorMatch?.id || null;
 
     if (!targetId && sample.target instanceof HTMLElement) {
-      const liveMap = DOMScannerModule.scanDOM(domScannerPolicy);
+      const liveMap = DOMScannerModule.scanDOM(scannerPolicyRef.current);
       const liveMatch =
         findElementByNode(sample.target, liveMap.elements) ||
         (targetSelector ? liveMap.elements.find((element) => element.selector === targetSelector) || null : null);
@@ -82,7 +89,7 @@ export function usePointerInteractionRuntime({
       gazeY: sample.y,
       isCalibrated: sample.isCalibrated
     });
-  }, [activeModalities.gaze, domMapRef, domScannerPolicy, setDomMap]);
+  }, [activeModalities.gaze, domMapRef, setDomMap]);
 
   const onPinchState = useCallback((sample: { isPinching: boolean }) => {
     if (!activeModalities.gesture) {

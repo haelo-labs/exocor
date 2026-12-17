@@ -867,6 +867,28 @@ describe('SpatialProvider integration', () => {
     });
   }
 
+  it('keeps pointer tracking active across trust policy changes and scans with the latest exclusions', async () => {
+    const host = (selector: string) => (
+      <SpatialProvider trustPolicy={{ neverScan: [selector] }}>
+        <main />
+      </SpatialProvider>
+    );
+    const { rerender } = render(host('.private'));
+    const trackingOptions = faceCursorOptions;
+
+    // MediaPipe tears down its active stream when the tracking options change.
+    rerender(host('.private'));
+    expect(faceCursorOptions).toBe(trackingOptions);
+    rerender(host('.restricted'));
+    expect(faceCursorOptions).toBe(trackingOptions);
+
+    const scan = vi.spyOn(DOMScannerModule, 'scanDOM');
+    const target = document.createElement('button');
+    target.id = 'new-gaze-target';
+    await emitGaze(target, 100, 100);
+    expect(scan).toHaveBeenCalledWith(expect.objectContaining({ excludedSelectors: ['.restricted'] }));
+  });
+
   it('keeps microphone off by default and toggles listening from the chat panel', async () => {
     render(
       <SpatialProvider modalities={['voice', 'gaze']}>
